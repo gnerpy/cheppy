@@ -721,6 +721,100 @@ def _shadow_step_in(prof, s, cross, centres, normal, line, ppmm, bg_l, zero):
     return fit
 
 
+SLEEVE_MIN_MM = 0.3          # narrower than this, a pale rim is the card's own lit cut side
+SLEEVE_MAX_MM = 1.3          # how far inside a sleeve's folded edge the card's own edge is looked for
+SLEEVE_CARD_MM = (1.4, 2.2)  # where the card's own colour is read, inside the polished line
+SLEEVE_CARD_NEAR = 14.0      # Lab distance within which a colour counts as the card's own
+SLEEVE_BAND_FAR = 30.0       # ...and the band outside it must sit at least this far from it
+SLEEVE_NEUTRAL_CHROMA = 8.0  # some of that band is colourless: clear plastic, not print
+
+
+def _sleeve_step_in(prof, cross, centres, normal, line, ppmm, zero):
+    """The card's own edge, when the polished one is really a sleeve's fold.
+
+    A card in a penny sleeve sits a little inside the sleeve's folded side.
+    From above, that side reads outside-in as cloth, then a thin bright glint
+    where the fold catches the light, then a colourless grey strip where the
+    plastic tents down from the card's face to the table, and only then the
+    card's printed border. The colour test above sees the glint as "not
+    cloth" and stops at its outer rim -- 0.4-0.7 mm outside the card, all of
+    it added to one side's border (measured on Galarian Moltres in sleeves,
+    2026-12-02: the left cut edge 10 px out on three photos of five).
+
+    What gives the sleeve away, none of which a bare card has: inside the
+    polished line, the card's own colour (read 1.4-2.2 mm in) isn't reached
+    for at least 0.3 mm -- a bare card's lit cut side is a hair's width --
+    the strip before it is far from that colour, and part of it is
+    colourless. Only when all of that holds along the side does the edge
+    move in, to where each profile turns the card's colour. Returns
+    (line, inlier fraction, residual) or None to keep the side as is.
+    """
+    (lp, ld) = line
+    ln = np.array([-ld[1], ld[0]])
+    along = float(np.dot(normal, ln))
+    if abs(along) < 0.5:
+        return None
+    cross = {j: float(np.dot(lp - centres[j], ln)) / along for j in cross}
+    c_lo, c_hi = (int(round(v * ppmm)) for v in SLEEVE_CARD_MM)
+    reach = int(round((SLEEVE_MAX_MM + 0.3) * ppmm))
+    out = max(2, int(round(0.2 * ppmm)))
+    run = max(3, int(round(0.25 * ppmm)))
+    rows_d, rows_c, used, kcs = [], [], [], []
+    for j, o in cross.items():
+        kc = int(round(o + zero))
+        if kc - c_hi < 0 or kc + out >= prof.shape[1]:
+            continue
+        row = prof[j]
+        card = np.median(row[kc - c_hi:kc - c_lo + 1], axis=0)
+        seg = row[kc - reach:kc + out + 1]  # inside -> outside, crossing at index reach
+        rows_d.append(np.linalg.norm(seg - card, axis=1))
+        rows_c.append(np.linalg.norm(seg[:, 1:] - 128.0, axis=1))
+        used.append(j)
+        kcs.append(kc)
+    if len(used) < 0.6 * len(centres):
+        return None
+    md, mc = np.median(rows_d, axis=0), np.median(rows_c, axis=0)
+    # walking in from the polished crossing, the first point from which the
+    # profile stays on the card's colour for a run
+    c0 = reach
+    k_card = None
+    for k in range(c0, run - 1, -1):
+        if np.all(md[k - run + 1:k + 1] <= SLEEVE_CARD_NEAR):
+            k_card = k
+            break
+    if k_card is None:
+        return None
+    width = c0 - k_card
+    if not (SLEEVE_MIN_MM * ppmm <= width <= SLEEVE_MAX_MM * ppmm):
+        return None
+    band_d, band_c = md[k_card + 1:c0 + 1], mc[k_card + 1:c0 + 1]
+    if np.median(band_d) < SLEEVE_BAND_FAR or band_c.min() > SLEEVE_NEUTRAL_CHROMA:
+        return None
+    # each profile: where it turns the card's colour, halfway from the band
+    half = 0.5 * float(np.median(band_d))
+    sw = max(2, int(round(0.3 * ppmm)))
+    pts = []
+    for d_row, j, kc in zip(rows_d, used, kcs):
+        a, b = max(run, k_card - sw), min(c0, k_card + sw)
+        for k in range(b, a - 1, -1):  # outside -> inside
+            if d_row[k] > half and np.all(d_row[k - run:k] <= half):
+                frac = (d_row[k] - half) / max(1e-6, d_row[k] - d_row[k - 1])
+                pts.append(centres[j] + ((kc - zero) + (k - frac) - c0) * normal)
+                break
+    if len(pts) < 0.6 * len(centres):
+        return None
+    fit = _fit_line(np.array(pts), tol=max(1.0, 0.06 * ppmm))
+    if fit is None or fit[1] < 0.7:
+        return None
+    (p_new, d_new), (p_old, d_old) = fit[0], line
+    if abs(d_new[0] * d_old[1] - d_new[1] * d_old[0]) > np.sin(np.radians(0.3)):
+        return None  # not parallel to the side: not the card's edge
+    moved = abs(float(np.dot(p_new - p_old, np.array([-d_old[1], d_old[0]]))))
+    if not ((SLEEVE_MIN_MM - 0.1) * ppmm <= moved <= (SLEEVE_MAX_MM + 0.1) * ppmm):
+        return None
+    return fit
+
+
 def _polish_quad(lab: np.ndarray, quad: np.ndarray, ppmm: float, info: dict):
     """Pin each side of an already-close quad to the exact cut edge.
 
@@ -747,10 +841,11 @@ def _polish_quad(lab: np.ndarray, quad: np.ndarray, ppmm: float, info: dict):
     out_lo, out_hi = max(2, int(round(0.5 * ppmm))), max(4, int(round(1.3 * ppmm)))
     in_lo, in_hi = max(2, int(round(0.4 * ppmm))), max(4, int(round(1.2 * ppmm)))
     # sampled deeper than the card colour is taken from, so a side that
-    # turns out to be a shadow's rim can still look ~1 mm further in
-    deep = max(in_hi, int(round(2.4 * ppmm)))
+    # turns out to be a shadow's rim can still look ~1 mm further in, and a
+    # sleeved card's own colour can be read past the sleeve's strip
+    deep = max(in_hi, int(round(3.0 * ppmm)))
     run = max(3, int(round(0.25 * ppmm)))
-    lines, polished, stepped = [], [], []
+    lines, polished, stepped, sleeved = [], [], [], []
     for i in range(4):
         p0, p1 = quad[i], quad[(i + 1) % 4]
         d = p1 - p0
@@ -763,13 +858,28 @@ def _polish_quad(lab: np.ndarray, quad: np.ndarray, ppmm: float, info: dict):
         t = np.linspace(CORNER_SKIP_FRAC, 1 - CORNER_SKIP_FRAC, REFINE_PROFILES)
         centres = p0[None] + t[:, None] * d[None]
         prof = _sample_profiles(lab, centres, normal, tangent, deep, out_hi)
+
+        def keep_side():
+            # A sleeve's fold glints in broken dashes, so the read below often
+            # can't fit it cleanly and the side stays on the vote's line --
+            # which, as the outermost step, is that same fold. Check for one
+            # there too.
+            inner = _sleeve_step_in(prof, {j: 0.0 for j in range(len(t))}, centres, normal,
+                                    keep, ppmm, deep)
+            if inner is None:
+                lines.append(keep)
+                return
+            lines.append(inner[0])
+            sleeved.append(i)
+            info["inlier"][i], info["residPx"][i] = round(inner[1], 3), round(inner[2], 2)
+
         offs = np.arange(-deep, out_hi + 1)
         bg = np.median(prof[:, offs >= out_lo].mean(axis=1), axis=0)
         card = np.median(prof[:, (offs <= -in_lo) & (offs >= -in_hi)].mean(axis=1), axis=0)
         axis = card - bg
         span = float(np.linalg.norm(axis))
         if span < POLISH_MIN_CONTRAST:
-            lines.append(keep)
+            keep_side()
             continue
         # 0 = background, 1 = card: how far along the background->card axis
         # a colour sits, or -- when the two differ in hue, not just lightness
@@ -798,20 +908,27 @@ def _polish_quad(lab: np.ndarray, quad: np.ndarray, ppmm: float, info: dict):
                     break
         fit = _fit_line(np.array(pts), tol=max(1.0, 0.06 * ppmm)) if len(pts) >= 0.6 * len(t) else None
         if fit is None or fit[1] < 0.7:
-            lines.append(keep)
+            keep_side()
             continue
         line, inl, resid = fit
         inner = _shadow_step_in(prof, s, cross, centres, normal, line, ppmm, float(bg[0]), deep)
         if inner is not None:
             line, inl, resid = inner
             stepped.append(i)
+        else:
+            inner = _sleeve_step_in(prof, cross, centres, normal, line, ppmm, deep)
+            if inner is not None:
+                line, inl, resid = inner
+                sleeved.append(i)
         lines.append(line)
         polished.append(i)
         info["inlier"][i], info["residPx"][i] = round(inl, 3), round(resid, 2)
-    if not polished:
+    if not polished and not sleeved:
         return quad, info
     if stepped:
         info["shadowStepIn"] = stepped
+    if sleeved:
+        info["sleeveStepIn"] = sleeved
     new = []
     for i in range(4):
         c = _intersect(lines[i - 1], lines[i])
