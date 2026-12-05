@@ -55,5 +55,35 @@ TAG flip: 0 dings everywhere. Dimensions 3.462" × 2.480".
   border). Both faces flagged `card-measures-under-size`, and the back was never
   confirmed — re-scan before trusting the number. First real test of the bench
   predicting a miss.
-- **Mega Rayquaza ex 138/103 (full art)** — `uploads/img20261113_17453839.png`
-  (front, confirmed). Bench: 50.9/49.1, 51.9/48.1 → ceiling **10**.
+
+## Mega Rayquaza ex 138/103 (full art) — PSA 9 (cert 183417081, Dec 2026)
+
+Raw scan before submitting: `uploads/img20261113_17453839.png` (flatbed, front, confirmed
+2026-11-13). Slab photo afterwards: `Untitled.jpg` on the hosted bench (2026-12-04).
+Predicted centering ceiling **10**; PSA gave **9**.
+
+| Read | L/R | T/B | L · R · T · B (mm) | Margin to the 10 line |
+|---|---|---|---|---|
+| Raw scan, confirmed 2026-11-13 | 50.9/49.1 | 51.9/48.1 | 2.53 · 2.45 · 2.60 · 2.41 | 0.15 mm inside |
+| Raw scan, re-confirmed on the hosted bench 2026-12-04 | 50.7/49.3 | 52.6/47.4 | 2.53 · 2.46 · 2.72 · 2.45 | 0.12 mm inside |
+| Raw scan, edges fitted along each whole side | 50.8–50.9 | 50.8–52.0 | — | — |
+| Slab photo, your guides (14.2 px/mm) | 50.6/49.4 | 53.6/46.4 | 2.52 · 2.46 · 2.61 · 2.26 | 0.07 mm inside |
+
+Same physical card: the slab's L and R borders match the raw scan to 0.01 mm. The slab
+photo is coarse (one pixel is 0.07 mm), and the slab well throws a bright rim round the
+card's edge, so its bottom border reads about 0.15 mm (2 px) thinner than the scan.
+
+**Centering did not cost the 10 on the bench's reading:** every read is inside 55/45. The
+front corners on the scan look clean. The 9 more likely came from something the front
+scan can't show: the back (never scanned), surface (holo scratches, print lines), or
+edges. Or PSA's own centering read differed. First graded miss on a bench "10", so it
+counts against reading a centering 10 as a likely grade 10.
+
+The bench calls a reading a **Risky 10** when it is inside the line by less than 0.10 mm,
+or past it by less than 0.05 mm (about one point at full-art border widths). With two-point
+guides, the side's average decides once the worse end is past. A reading 0.05–0.10 mm past
+shows as a yellow **PSA 9** (close call). A second Rayquaza copy (phone photo,
+2026-12-04) read 58/42 at one end and 56.8 on average, and its fitted edges put L/R at
+about 56/44. That is a close-call 9, not a risky 10. The Pikachu ex SAR in-hand photo
+(2026-12-03) fits its edges at 20–86 µm against 6–13 µm for this scan, and its two-point
+ends landed up to 0.15 mm off.

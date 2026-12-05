@@ -220,6 +220,13 @@ def analyse_job(job_dir: str, original: str) -> dict:
 
     def as_scan():
         data = detect.analyse_sheet(original, progress=report)
+        # A "card" whose cut edge wasn't traced on any side is the scan reader
+        # taking the whole picture for one card (a phone photo whose card the
+        # photo path couldn't find lands here as the fallback). Measuring it
+        # would hand back a finished job with nothing real in it, so drop it
+        # and let the photo path's own explanation reach the person.
+        data["cards"] = [c for c in data["cards"]
+                         if any(v is not None for v in (c.get("cut") or {}).values())]
         if not data["cards"]:
             raise JobError("no cards found on the scan")
         sheet = detect.get_sheet(original)
@@ -234,6 +241,9 @@ def analyse_job(job_dir: str, original: str) -> dict:
     def as_photo():
         card = photo.analyse_photo(original, progress=report)
         if "error" in card:
+            if card["error"].startswith("no card-shaped outline"):
+                raise JobError("Couldn’t find the card in this photo. Try a plain background, "
+                               "fingers off the card, and a steady hand.")
             raise JobError(card["error"])
         cached = photo.get_cached(original)
         cached["crop"].save(os.path.join(job_dir, "base-0.png"), "PNG", compress_level=1)

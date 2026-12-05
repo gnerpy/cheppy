@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheppy · Two-point guides · mock</title>
+<style>
+/* ---- Tokens from DESIGN.md. The readout uses the light (cream) aliases; the stage is the dark-mode plum. ---- */
+:root{
+  --cream-1:#fffcf9; --cream-12:#f3e6d5;
+  --blush-2:#fff6f7; --blush-4:#ffdfe1; --blush-6:#f9c2c7; --blush-10:#b05d69;
+  --rose-gold-6:#f9c3ba;
+  --berry-ink:#311923; --berry-on-solid:#140a0e; --berry-11:#934568; --berry-12:#461e30; --berry-11-dark:#f099bc;
+  --plum-12:#3d2437; --plum-2:#1e171c; --plum-3:#2b1d28; --plum-5:#45263e;
+  --mist-11:#676166; --mist-11-dark:#bcb5ba;
+  --font-display:"Fredoka","Nunito",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;
+  --font-body:"Figtree","Nunito","Segoe UI",system-ui,sans-serif;
+  --text-xs:.75rem; --text-sm:.875rem; --text-base:1rem; --text-lg:1.25rem; --text-xl:1.5625rem;
+  --radius-pill:999px; --radius-sheet:28px;
+  --shadow-1:0 1px 2px rgb(61 36 55 / .08),0 2px 8px rgb(61 36 55 / .06);
+  --shadow-3:0 8px 20px rgb(20 10 14 / .5),0 28px 64px rgb(20 10 14 / .6);
+  --dur-micro:100ms; --ease-out:cubic-bezier(.22,.61,.36,1);
+  /* aliases (light): the readout panel and the sheet */
+  --surface:var(--cream-1); --surface-raised:var(--cream-1); --surface-hover:var(--blush-2);
+  --stage:var(--plum-2); --background:var(--plum-3);
+  --border-subtle:var(--blush-4); --border:var(--blush-6); --border-strong:var(--blush-10);
+  --text:var(--plum-12); --text-secondary:var(--mist-11);
+  --accent-bg-subtle:var(--blush-4); --accent-solid:var(--berry-11); --accent-solid-hover:var(--berry-12);
+  --accent-on-solid:var(--cream-1); --accent-text:var(--berry-11); --accent-text-dark:var(--berry-11-dark);
+  --verdict-miss:var(--berry-11); --focus-ring:var(--berry-11);
+  /* guides (mode-independent) */
+  --guide-core:var(--cream-1); --guide-outline:var(--berry-ink); --guide-active:var(--rose-gold-6);
+  --guide-dash:6px 4px;
+  --band:color-mix(in srgb,var(--accent-solid) 13%,transparent);
+  /* text on the plum stage */
+  --on-stage:var(--cream-12); --on-stage-secondary:var(--mist-11-dark);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--background);color:var(--on-stage);font-family:var(--font-body);font-size:16px;line-height:1.5}
+.ratio,.mm,.pill,.ceiling,.capPill,.phChip{font-variant-numeric:tabular-nums}
+
+/* ---- mock page (not part of the app) ---- */
+.page{max-width:1328px;margin:0 auto;padding:32px 24px 72px;display:flex;flex-direction:column;gap:40px}
+h1{margin:0;font-family:var(--font-display);font-weight:600;font-size:24px;line-height:1.1}
+.view{display:flex;flex-direction:column;gap:12px}
+.viewTitle{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--on-stage-secondary)}
+
+/* ---- desktop board: stage + readout ---- */
+.fit{position:relative;width:100%}
+.board.d{position:absolute;left:0;top:0;width:1280px;height:800px;display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:800px;
+  background:var(--surface);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-3);transform-origin:0 0}
+.stage{position:relative;min-width:0;min-height:0;height:800px;overflow:hidden;box-sizing:border-box;background:var(--stage);display:flex;align-items:center;justify-content:center;
+  padding:24px 24px 24px 48px}   /* a little more room on the left, where the loupe floats */
+.cv{display:block;width:0;height:0}
+.lead{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+
+/* guides: a white 1.5px core inside a 1px deep-berry outline each side (screen px). Solid = Outer, dashed = Inner. */
+.guide line{fill:none;vector-effect:non-scaling-stroke}
+.guide .halo{stroke:var(--guide-outline);stroke-width:3.5}
+.guide .vis{stroke:var(--guide-core);stroke-width:1.5}
+.guide.inner .halo,.guide.inner .vis{stroke-dasharray:var(--guide-dash)}
+.guide.active .vis{stroke:var(--guide-active)}
+/* handles: cream knob, berry outline, an O or an I. The picked one is rose gold. */
+.hnd .knob{fill:var(--guide-core);stroke:var(--guide-outline);stroke-width:1.25}
+.hnd .target{fill:var(--guide-core);fill-opacity:.28;stroke:var(--guide-outline);stroke-opacity:.45;stroke-width:1}
+.hnd .ltr{fill:var(--guide-outline);font-family:var(--font-body);font-weight:800;text-anchor:middle;pointer-events:none}
+.hnd.picked .knob{fill:var(--guide-active)}
+.hnd.picked .target{fill:var(--guide-active);fill-opacity:.38}
+@media (hover:hover){
+  .hnd{cursor:grab}
+  .hnd:not(.picked):hover .knob,.hnd:not(.picked):hover .target{fill:var(--guide-active)}
+}
+
+/* loupe: a circle floating beside the picked handle, cream rim, hairline edge, shadow-3 */
+.loupe{position:absolute;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.loupe svg{display:block;box-sizing:content-box;width:180px;height:180px;border-radius:50%;background:var(--stage);
+  border:4px solid var(--surface);box-shadow:0 0 0 1px var(--border-strong),var(--shadow-3)}
+.loupe .capPill{background:var(--surface);color:var(--text);font-size:12px;font-weight:600;white-space:nowrap;
+  padding:3px 10px;border-radius:var(--radius-pill);box-shadow:var(--shadow-1)}
+.lHalo{stroke:var(--guide-outline);stroke-width:3.5;fill:none}
+.lVis{stroke:var(--guide-active);stroke-width:1.5;fill:none}
+
+/* ---- readout panel (cream) ---- */
+.readout{background:var(--surface);color:var(--text);border-left:1px solid var(--border-subtle);padding:24px;
+  display:flex;flex-direction:column;gap:16px}
+.cardTitle{display:flex;align-items:baseline;justify-content:space-between}
+.nm{font-size:14px;font-weight:600}
+.st{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-secondary)}
+.ax{display:flex;flex-direction:column;gap:2px}
+.cap{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:4px}
+.rd{display:grid;grid-template-columns:3.6em auto 1fr;align-items:baseline;gap:0 8px;font-variant-numeric:tabular-nums}
+.rd.single{grid-template-columns:auto 1fr}
+.where{font-size:14px;font-weight:600;color:var(--text-secondary)}
+.ratio{font-size:20px;font-weight:500;color:var(--text-secondary);white-space:nowrap;line-height:1.3}
+.rd.worst .ratio{font-size:25px;line-height:1.2;font-weight:700;color:var(--text);letter-spacing:-.01em}
+.rd.worst .where{color:var(--text)}
+.tagWorst{justify-self:start;align-self:center;font-size:12px;font-weight:600;line-height:1.3;color:var(--accent-text);
+  background:var(--accent-bg-subtle);padding:2px 8px;border-radius:var(--radius-pill)}
+.mm{margin:4px 0 0;font-size:12px;line-height:1.4;color:var(--text-secondary)}
+.lv{font-size:12px;color:var(--text-secondary);align-self:center}
+.pill{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:4px 12px 4px 8px;border-radius:var(--radius-pill);
+  background:var(--accent-bg-subtle);color:var(--accent-text);font-size:14px;font-weight:600;line-height:1.3}
+.pill .ico{width:18px;height:18px;flex:none}
+.ceiling{margin:0;font-size:16px;line-height:1.4;color:var(--text-secondary)}
+.ceiling b{color:var(--verdict-miss);font-weight:700}
+.group{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px}
+.lab{font-size:14px;color:var(--text-secondary);min-width:52px}
+.hint{margin:0;font-size:12px;line-height:1.45;color:var(--text-secondary)}
+.seg{display:inline-flex;padding:3px;border-radius:var(--radius-pill);background:var(--surface);border:1px solid var(--border)}
+.seg button{min-height:32px;padding:0 14px;border:0;border-radius:var(--radius-pill);background:transparent;color:var(--text);
+  font-size:14px;font-weight:500}
+.seg button[aria-checked="true"]{background:var(--accent-bg-subtle);box-shadow:inset 0 0 0 2px var(--border-strong);font-weight:600}
+.actions{margin-top:auto;display:grid;grid-template-columns:1fr auto;gap:12px}
+
+/* pill buttons */
+button{font-family:var(--font-body);font-size:16px;font-weight:500;min-height:40px;padding:0 16px;border-radius:var(--radius-pill);
+  background:var(--surface);color:var(--text);border:1px solid var(--border-strong);cursor:pointer;
+  transition:transform var(--dur-micro) var(--ease-out)}
+button.primary{background:var(--accent-solid);color:var(--accent-on-solid);border-color:transparent;font-weight:600;
+  padding:0 24px;min-height:52px;box-shadow:var(--shadow-1)}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+@media (hover:hover){
+  button:hover{background:var(--surface-hover)}
+  button.primary:hover{background:var(--accent-solid-hover)}
+  .seg button:hover{background:var(--surface-hover)}
+  .seg button[aria-checked="true"]:hover{background:var(--accent-bg-subtle)}
+}
+
+/* ---- phone board: stage on top, the readout as a bottom sheet ---- */
+.device{width:414px;padding:12px;border-radius:58px;background:var(--berry-on-solid);box-shadow:var(--shadow-3)}
+.board.p{width:390px;height:844px;border-radius:46px;overflow:hidden;background:var(--background);display:flex;
+  flex-direction:column;color:var(--on-stage)}
+.phHead{flex:none;height:52px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px;padding:0 4px}
+.phBack{min-height:44px;display:inline-flex;align-items:center;padding:0 8px;color:var(--accent-text-dark);font-weight:600;
+  font-size:14px;text-decoration:none}
+.phHead .mid{text-align:center;line-height:1.2;font-size:14px;min-width:0}
+.phHead .mid b{font-weight:600}
+.phHead .st{margin-left:6px;font-size:12px;color:var(--on-stage-secondary)}
+.phMore{min-height:44px;min-width:44px;padding:0;border:0;background:none;color:var(--on-stage);font-size:22px;line-height:1}
+@media (hover:hover){.phMore:hover{background:var(--plum-5)}}
+.phStage{flex:1;min-height:0;position:relative;margin:8px 0;background:var(--stage);display:flex;align-items:flex-start;
+  justify-content:center;padding:8px 16px}
+.phChip{position:absolute;left:16px;bottom:10px;background:var(--surface-raised);color:var(--text);font-size:12px;font-weight:600;
+  padding:4px 12px;border-radius:var(--radius-pill);box-shadow:var(--shadow-1);pointer-events:none}
+.sheet{flex:none;background:var(--surface-raised);color:var(--text);border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow:var(--shadow-3);padding:8px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--border-strong);opacity:.55;margin:0 auto 2px}
+.sheet .primary{width:100%}
+
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Cheppy · Two-point guides</h1>
+
+  <!-- ===================== desktop, 1280 × 800 ===================== -->
+  <section class="view" aria-labelledby="tD">
+    <h2 class="viewTitle" id="tD">Desktop · 1280 × 800</h2>
+    <div class="fit" id="fitD">
+      <main class="board d" id="boardD" aria-label="Measuring screen, desktop">
+        <div class="stage" id="stageD">
+          <svg class="cv" id="cvD" viewBox="0 0 1200 1600" role="img"
+               aria-label="Card 1 with eight guides, each with two handles. The lower handle of Inner left is picked."></svg>
+          <!-- the leader from the loupe's rim to the picked handle -->
+          <svg class="lead" id="leadD" aria-hidden="true"></svg>
+          <div class="loupe" id="loupeD">
+            <svg id="loupeSvg" viewBox="0 0 180 180" aria-hidden="true">
+              <defs><clipPath id="lclip"><circle cx="90" cy="90" r="90"/></clipPath></defs>
+              <g id="loupeG"></g>
+            </svg>
+            <span class="capPill">Left · Inner · 2.2 mm</span>
+          </div>
+        </div>
+
+        <aside class="readout" aria-label="Readout">
+          <div class="cardTitle"><span class="nm">Card 1</span><span class="st">Live</span></div>
+
+          <section class="ax" aria-label="Left and right">
+            <div class="cap">L / R</div>
+            <div class="rd"><span class="where">Top</span><span class="ratio">49.2 / 50.8</span></div>
+            <div class="rd worst"><span class="where">Bottom</span><span class="ratio">44.3 / 55.7</span><span class="tagWorst">worst</span></div>
+            <p class="mm">L 2.4 → 2.2 mm · R 2.5 → 2.7 mm</p>
+          </section>
+
+          <section class="ax" aria-label="Top and bottom">
+            <div class="cap">T / B</div>
+            <div class="rd single"><span class="ratio">45.0 / 55.0</span><span class="lv">level</span></div>
+            <p class="mm">T 2.5 · B 3.1 mm</p>
+          </section>
+
+          <div class="pill">
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="15" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.5" transform="rotate(-9 10 10)"/>
+            </svg>
+            Art turned 0.3°
+          </div>
+
+          <p class="ceiling"><b>Worst 55.7</b> — PSA 10 needs 55/45 or better</p>
+
+          <div class="group">
+            <div class="row">
+              <span class="lab" id="guidesLab">Guides</span>
+              <div class="seg" role="radiogroup" aria-labelledby="guidesLab">
+                <button type="button" role="radio" aria-checked="false" tabindex="-1">Straight</button>
+                <button type="button" role="radio" aria-checked="true" tabindex="-1">Two-point</button>
+              </div>
+            </div>
+            <p class="hint">Drag a handle to tilt a line. Drag the line to move it.</p>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="primary">Confirm</button>
+            <button type="button">Reset</button>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </section>
+
+  <!-- ===================== phone, 390 × 844 ===================== -->
+  <section class="view" aria-labelledby="tP">
+    <h2 class="viewTitle" id="tP">Phone · 390 × 844</h2>
+    <div class="device">
+      <div class="board p" aria-label="Measuring screen, phone">
+        <header class="phHead">
+          <a class="phBack" href="#"><span aria-hidden="true">‹ </span>Scan</a>
+          <div class="mid"><b>Card 1</b><span class="st">Live</span></div>
+          <button class="phMore" type="button" aria-label="More">&#8943;</button>
+        </header>
+
+        <div class="phStage" id="phStage">
+          <svg class="cv" id="cvP" viewBox="0 0 1200 1600" role="img"
+               aria-label="Card 1 with eight guides, each with two handles. The lower handle of Inner left is picked."></svg>
+          <span class="phChip">Left · Inner · 2.2 mm</span>
+        </div>
+
+        <div class="sheet" role="region" aria-label="Readout">
+          <div class="grab" aria-hidden="true"></div>
+          <section class="ax" aria-label="Left and right">
+            <div class="cap">L / R</div>
+            <div class="rd"><span class="where">Top</span><span class="ratio">49.2 / 50.8</span></div>
+            <div class="rd worst"><span class="where">Bottom</span><span class="ratio">44.3 / 55.7</span><span class="tagWorst">worst</span></div>
+            <p class="mm">L 2.4 → 2.2 mm · R 2.5 → 2.7 mm</p>
+          </section>
+          <div class="pill">
+            <svg class="ico" viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="15" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.5" transform="rotate(-9 10 10)"/>
+            </svg>
+            Art turned 0.3°
+          </div>
+          <button type="button" class="primary">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg', W=1200, H=1600, IMG='mewtwo-crop.jpg';
+const $=id=>document.getElementById(id);
+function el(n,a){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
+
+// guides.json: every guide as two handle points, in image px (16 px per mm)
+const G={
+  outer:{left:[[102.8,340.0],[102.8,1231.8]], right:[[1087.0,340.0],[1087.0,1231.8]],
+         top:[[280.0,89.2],[909.8,89.2]],     bottom:[[280.0,1483.0],[909.8,1482.3]]},
+  inner:{left:[[141.6,364.4],[137.3,1198.5]], right:[[1046.9,364.4],[1043.6,1198.5]],
+         top:[[182.9,129.8],[1007.8,129.8]],  bottom:[[176.1,1433.0],[1002.7,1433.0]]}
+};
+const KEYS=['outer.left','outer.right','outer.top','outer.bottom','inner.left','inner.right','inner.top','inner.bottom'];
+const PICK={key:'inner.left',ix:1};   // the picked handle: the bottom handle of Inner left
+
+function ln([a,b]){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);return{x:a[0],y:a[1],dx:dx/L,dy:dy/L};}
+function meet(a,b){const d=a.dx*b.dy-a.dy*b.dx;if(Math.abs(d)<1e-9)return null;
+  const t=((b.x-a.x)*b.dy-(b.y-a.y)*b.dx)/d;return[a.x+t*a.dx,a.y+t*a.dy];}
+const L={};KEYS.forEach(k=>{const [kind,side]=k.split('.');L[k]=ln(G[kind][side]);});
+// Extend each line through its two points across the card: left/right from the top Outer line to the
+// bottom Outer line, top/bottom from the left Outer line to the right Outer line.
+const EXT={};
+KEYS.forEach(k=>{const [kind,side]=k.split('.');
+  EXT[k]=/left|right/.test(side)?[meet(L[k],L['outer.top']),meet(L[k],L['outer.bottom'])]
+                                :[meet(L[k],L['outer.left']),meet(L[k],L['outer.right'])];});
+const at=(k,f)=>{const [a,b]=EXT[k];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];};
+
+// Draw the card, the border bands, the eight guides and their handles. Sizes in screen px are
+// converted to user units with upx, so handles stay 22px (26px knob + 44px target on the phone).
+function buildStage(svg,o){
+  const upx=W/svg.clientWidth;
+  svg.textContent='';
+  svg.appendChild(el('image',{href:IMG,x:0,y:0,width:W,height:H,preserveAspectRatio:'none'}));
+  const bands=el('g',{});svg.appendChild(bands);
+  const poly=pts=>bands.appendChild(el('polygon',{points:pts.map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)).join(' '),fill:'var(--band)'}));
+  poly([EXT['outer.left'][0],EXT['inner.left'][0],EXT['inner.left'][1],EXT['outer.left'][1]]);
+  poly([EXT['inner.right'][0],EXT['outer.right'][0],EXT['outer.right'][1],EXT['inner.right'][1]]);
+  poly([EXT['inner.left'][0],EXT['inner.right'][0],meet(L['inner.right'],L['inner.top']),meet(L['inner.left'],L['inner.top'])]);
+  poly([meet(L['inner.left'],L['inner.bottom']),meet(L['inner.right'],L['inner.bottom']),EXT['inner.right'][1],EXT['inner.left'][1]]);
+  const lines=el('g',{});svg.appendChild(lines);
+  KEYS.forEach(k=>{
+    const [kind]=k.split('.'),[a,b]=EXT[k],g=el('g',{class:'guide '+kind+(k===PICK.key?' active':'')});
+    [['halo'],['vis']].forEach(([c])=>g.appendChild(el('line',{class:c,x1:a[0],y1:a[1],x2:b[0],y2:b[1]})));
+    lines.appendChild(g);
+  });
+  // a small angle tag on any line that isn't square to the card, halfway along it, on the art side
+  if(o.tags!==false) KEYS.forEach(k=>{
+    const [kind,side]=k.split('.'),[a,b]=G[kind][side],vert=/left|right/.test(side);
+    const deg=vert?-Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI:Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+    if(Math.abs(deg)<0.1) return;
+    const m=at(k,.5),inw={left:1,right:-1,top:1,bottom:-1}[side],fs=12*upx;
+    const x=vert?m[0]+inw*30*upx:m[0], y=vert?m[1]:m[1]+inw*24*upx;
+    const t=el('g',{transform:'translate('+x+' '+y+')'});
+    const txt=(deg>0?'+':'')+deg.toFixed(1)+'°';
+    t.appendChild(el('rect',{x:-24*upx,y:-11*upx,width:48*upx,height:22*upx,rx:11*upx,fill:'var(--guide-outline)','fill-opacity':.85}));
+    const tt=el('text',{'font-size':fs,'text-anchor':'middle',dy:'.35em',fill:'var(--guide-core)','font-weight':600,'font-family':'inherit'});
+    tt.textContent=txt;t.appendChild(tt);
+    const ti=el('title',{});ti.textContent=(kind==='outer'?'Outer ':'Inner ')+side+' turned '+txt+' against the card';t.appendChild(ti);
+    svg.appendChild(t);
+  });
+  const hs=el('g',{});svg.appendChild(hs);
+  KEYS.slice().sort((x,y)=>(x===PICK.key)-(y===PICK.key)).forEach(k=>{   // the picked handle draws last, on top
+    const [kind,side]=k.split('.'),vert=/left|right/.test(side);
+    const pts=o.along?o.along[kind].map(f=>at(k,f)):G[kind][side];
+    pts.forEach((p,i)=>{
+      const picked=k===PICK.key&&i===PICK.ix;
+      const h=el('g',{class:'hnd'+(picked?' picked':''),transform:'translate('+p[0]+' '+p[1]+')'});
+      if(o.target)h.appendChild(el('circle',{class:'target',r:(o.target*upx).toFixed(3)}));
+      h.appendChild(el('circle',{class:'knob',r:(o.r*upx).toFixed(3)}));
+      const t=el('text',{class:'ltr','font-size':(o.font*upx).toFixed(3),dy:'.36em'});
+      t.textContent=kind==='outer'?'O':'I';h.appendChild(t);
+      const ti=el('title',{});
+      ti.textContent=(kind==='outer'?'Outer ':'Inner ')+side+' · '+(i===0?(vert?'top':'left'):(vert?'bottom':'right'))+' handle'+(picked?' · picked':'');
+      h.appendChild(ti);
+      hs.appendChild(h);
+    });
+  });
+}
+
+// The loupe: a 6× view of the stage around the picked handle, the picked guide drawn through it,
+// and a leader from the rim to the handle.
+function loupe(){
+  const stage=$('stageD'),cv=$('cvD'),lp=$('loupeD'),lead=$('leadD'),g=$('loupeG');
+  const k=cv.clientWidth/W;                                                     // board px per image px
+  const sr=stage.getBoundingClientRect(),cr=cv.getBoundingClientRect(),s=sr.width/stage.clientWidth;
+  const [pk,ps]=PICK.key.split('.'), p=G[pk][ps][PICK.ix];
+  const hx=(cr.left-sr.left)/s+p[0]*k, hy=(cr.top-sr.top)/s+p[1]*k;            // the handle, in stage px
+  const R=94,HR=11,GAP=36,cx=hx-HR-GAP-R,cy=hy;
+  lp.style.left=(cx-R)+'px';lp.style.top=(cy-R)+'px';
+  lead.textContent='';
+  const a={x1:cx+R+2,y1:cy,x2:hx-HR-3,y2:cy};
+  lead.appendChild(el('line',Object.assign({stroke:'var(--guide-outline)','stroke-width':3.5},a)));
+  lead.appendChild(el('line',Object.assign({stroke:'var(--guide-active)','stroke-width':1.5},a)));
+  g.textContent='';
+  const z=6*k,C=90,d=L[PICK.key],len=110;
+  const clip=el('g',{'clip-path':'url(#lclip)'});
+  const im=el('g',{transform:'translate('+(C-p[0]*z).toFixed(3)+' '+(C-p[1]*z).toFixed(3)+') scale('+z.toFixed(5)+')'});
+  im.appendChild(el('image',{href:IMG,x:0,y:0,width:W,height:H,preserveAspectRatio:'none'}));
+  clip.appendChild(im);
+  const ln2={x1:C-d.dx*len,y1:C-d.dy*len,x2:C+d.dx*len,y2:C+d.dy*len};
+  clip.appendChild(el('line',Object.assign({class:'lHalo'},ln2)));
+  clip.appendChild(el('line',Object.assign({class:'lVis'},ln2)));
+  g.appendChild(clip);
+}
+
+// The desktop board scales down to fit a narrower window, as one piece.
+function fit(){const w=$('fitD'),b=$('boardD'),s=Math.min(1,w.clientWidth/1280);
+  b.style.transform='scale('+s+')';w.style.height=(800*s)+'px';}
+
+function desktop(){
+  const st=$('stageD'),cv=$('cvD'),cs=getComputedStyle(st);
+  const h=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  cv.style.height=h+'px';cv.style.width=(h*W/H)+'px';
+  buildStage(cv,{r:11,font:10});          // handles on the two points, 22px
+  loupe();
+}
+
+// On the phone a side's Outer and Inner lines are only ~13px apart, so two 44px targets on the
+// same spot can't be told apart by a finger. The handles still sit on their lines, spread along
+// them: Outer at 15% / 85%, Inner at 35% / 65%. Each is a 26px knob inside a 44px target.
+function phone(){
+  const st=$('phStage'),cv=$('cvP');
+  const h=Math.min(st.clientHeight-16-30,(st.clientWidth-32)*H/W);
+  cv.style.height=h+'px';cv.style.width=(h*W/H)+'px';
+  buildStage(cv,{r:13,font:10,target:22,along:{outer:[.15,.85],inner:[.35,.65]}});
+}
+
+function layout(){fit();desktop();phone();}
+addEventListener('resize',layout);
+layout();
+})();
+</script>
+</body>
+</html>
