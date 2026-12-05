@@ -19,7 +19,7 @@ Assets: `static/brand/cheppy-icon.png` (lockup, 56px), `cheppy-icon-small.png` (
 Where it appears, and nowhere else:
 - **Home:** the lockup (icon + "Cheppy") above "Will this 10?", with the mascot standing on the doors' top edge.
 - **Every other page:** the small icon is the link to Home, at the start of the page head (and at the top of the measuring screen's rail).
-- **Reading a sheet / Re-detect:** the mascot holds the empty stage with a gentle bob (none under reduced motion), "Reading the sheet…" in Fredoka, and the live stage and timer under it.
+- **Reading a sheet / Re-detect:** the mascot holds the empty stage with a gentle bob (none under reduced motion), "Cheppy’s taking a peek…" in Fredoka (stage labels translated to Cheppy’s voice by `cuteStage`), and the live stage and timer under it.
 - **Empty states** (nothing waiting, no confirmed cards, no cards with that grade): the mascot at 72px beside one short line.
 - Never on the measuring core (card, guides, loupe, verdict): the mirror stays plain.
 

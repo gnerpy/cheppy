@@ -28,6 +28,8 @@ CARD_SHORT_MM = 63.0
 CARD_LONG_MM = 88.0
 
 DEFAULT_DPI = 600
+SCANNER_MIN_DPI = 300  # scanners write 600/1200/2400; phones write none, or 72
+CARD_MM = (63.0, 88.0)
 SEGMENT_LONG_SIDE = 1600  # segmentation runs on a downscaled copy
 SEGMENT_FLATTEN_FRAC = 0.20  # blur radius, as a fraction of the small image's short side
 SIDES = ("left", "right", "top", "bottom")
@@ -133,7 +135,14 @@ class Sheet:
         self.path = path
         im = Image.open(path)
         dpi = im.info.get("dpi")
-        self.dpi = int(round(dpi[0])) if dpi and dpi[0] else DEFAULT_DPI
+        # Scanners write 300-2400 dpi. Anything else -- no tag, a phone's 72, a
+        # screenshot or a slab picture saved from a web page -- says nothing
+        # about real size, so the scale is a stand-in until a card is found
+        # and its own 63 x 88 mm sets it (analyse_sheet).
+        self.dpi_known = bool(dpi and dpi[0] and float(dpi[0]) >= SCANNER_MIN_DPI)
+        self.dpi = int(round(dpi[0])) if self.dpi_known else DEFAULT_DPI
+        if not self.dpi_known and _SCALE_FROM_CARDS.get(_file_tag(path)):
+            self.dpi = _SCALE_FROM_CARDS[_file_tag(path)]
         # Phones store a photo the way the sensor sits (sideways) plus a tag
         # saying how to turn it. Ignoring the tag handed later steps a sideways
         # card, which they stood up by turning it the wrong way -- upside down,
@@ -160,6 +169,17 @@ class Sheet:
 
 
 _CACHE: dict[str, Sheet] = {}
+# A file with no scanner resolution: the dpi its cards' own size gave, kept
+# past the sheet cache so a re-decode (a rotate later on) keeps the same scale.
+_SCALE_FROM_CARDS: dict[tuple, float] = {}
+
+
+def _file_tag(path: str) -> tuple:
+    try:
+        st = os.stat(path)
+        return (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+    except OSError:
+        return (os.path.abspath(path),)
 
 
 def get_sheet(path: str) -> Sheet:
@@ -779,6 +799,21 @@ def _fa_profiles(rgb: np.ndarray, side: str, cut: dict, ppmm: float):
     return o, np.array(centres), np.array(feats)
 
 
+def _fa_inset(side: str, cut: dict, o: int, depth: float) -> float:
+    """A depth along a _fa_profiles profile, as px in from the cut edge.
+
+    Profile index j is pixel o + j on the left/top, but pixel o - 1 - j on the
+    right/bottom (the slice there ends at o, exclusive, and is read backwards).
+    Taking the index itself as the inset put every right and bottom frame a
+    pixel too far out -- the right border read ~0.06 mm narrow on confirmed
+    phone photos, a steady lean towards the left in L/R -- and o is the cut
+    rounded, so up to another half pixel either way on every side.
+    """
+    if side in ("left", "top"):
+        return depth + (o - cut[side])
+    return depth + 1.0 + (cut[side] - o)
+
+
 def _fa_norms(prof: np.ndarray, ppmm: float):
     """Typical value and spread of each feature over the certain-border depth."""
     r0, r1 = int(FA_REF_MM[0] * ppmm), int(FA_REF_MM[1] * ppmm)
@@ -882,6 +917,71 @@ def _fa_side(feats: np.ndarray, prof: np.ndarray, ppmm: float, lo_mm: float, hi_
     return depth, shown / len(feats)
 
 
+FLAT_BORDER_TEXTURE = 4.0  # luma std across a chunk: a printed flat border is smoother than this
+FLAT_LEAVE = 3.0           # how far (in border-spread units, as _fa_step_scores) a chunk must leave its border...
+FLAT_LEAVE_RUN_MM = 0.4    # ...and for how long, to count as the frame
+
+
+def flat_border_frame(rgb: np.ndarray, cut: dict, ppmm: float) -> dict:
+    """The printed frame of a flat-bordered card the colour band couldn't trace.
+
+    The band tracer matches one border colour for the whole card. Under a
+    phone's uneven light that fails on a plain bordered card: on a vintage
+    Japanese Sandslash (2026-12-02) the top and bottom border read 60-80 off
+    the card's median border colour, further than its pale orange panel sits
+    from the border right beside it, so no single tolerance separates them.
+    The full-art reader then took over and went for the *strongest* step, which
+    on a bordered card is often a black rule or text inside the panel.
+
+    A flat border is the simplest case there is: each chunk of edge is
+    compared with its own border colour (FA_REF_MM in, so a light gradient
+    along the side doesn't matter), and the frame is the first depth where
+    colour or texture leaves it and stays gone. Only sides whose border is
+    smooth print qualify -- a foil border is speckled, and stays with
+    full_art_frame. Returns {side: (inset px, agreement)} like full_art_frame.
+    """
+    r0, r1 = int(FA_REF_MM[0] * ppmm), int(FA_REF_MM[1] * ppmm)
+    lo, hi = int(FA_SEARCH_MM[0] * ppmm), int(FA_SEARCH_MM[1] * ppmm)
+    run = max(3, int(round(FLAT_LEAVE_RUN_MM * ppmm)))
+    k = max(2, int(round(FA_STEP_MM * ppmm)))
+    tol = FA_CHUNK_TOL_MM * ppmm
+    out = {}
+    for side in SIDES:
+        o, _, feats = _fa_profiles(rgb, side, cut, ppmm)
+        if len(feats) < 4:
+            out[side] = (None, 0.0)
+            continue
+        prof = _fa_smooth(np.median(feats, axis=0))
+        _, spread = _fa_norms(prof, ppmm)
+        if np.median(prof[r0:r1, 3]) > FLAT_BORDER_TEXTURE:
+            out[side] = (None, 0.0)
+            continue
+        depths = []
+        for f in feats:
+            f = _fa_smooth(f)
+            ref = np.median(f[r0:r1], axis=0)
+            dist = (np.abs(f[:, :3] - ref[:3]).sum(axis=1) / spread[:3].sum()
+                    + np.abs(f[:, 3] - ref[3]) / spread[3])
+            start = max(lo, k)
+            if dist[start] > FLAT_LEAVE:
+                # already off the border where the search begins: a border
+                # narrower than FA_SEARCH_MM's start, which this can't place
+                continue
+            for i in range(start, min(hi, len(f) - max(run, k))):
+                if np.all(dist[i:i + run] > FLAT_LEAVE):
+                    # i is the first depth that's left the border; the edge
+                    # is the halfway point of the step that got it there
+                    depths.append(_fa_subpixel(f, i, k))
+                    break
+        if len(depths) < 0.5 * len(feats):
+            out[side] = (None, len(depths) / len(feats))
+            continue
+        depth = float(np.median(depths))
+        agree = float(np.mean(np.abs(np.array(depths) - depth) <= tol)) * len(depths) / len(feats)
+        out[side] = (_fa_inset(side, cut, o, depth), agree) if agree >= FA_MIN_AGREEMENT else (None, agree)
+    return out
+
+
 def full_art_frame(rgb: np.ndarray, cut: dict, ppmm: float) -> dict:
     """The printed frame of a full-art card, per side: {side: (inset px, agreement)}.
 
@@ -904,15 +1004,15 @@ def full_art_frame(rgb: np.ndarray, cut: dict, ppmm: float) -> dict:
     """
     data = {}
     for side in SIDES:
-        _, _, feats = _fa_profiles(rgb, side, cut, ppmm)
+        o, _, feats = _fa_profiles(rgb, side, cut, ppmm)
         if len(feats) < 4:
             data[side] = None
             continue
         prof = _fa_smooth(np.median(feats, axis=0))
-        data[side] = (feats, prof, _fa_norms(prof, ppmm)[1])
+        data[side] = (feats, prof, _fa_norms(prof, ppmm)[1], o)
 
     def read(side, lo_mm, hi_mm):
-        feats, prof, spread = data[side]
+        feats, prof, spread, _ = data[side]
         return _fa_side(feats, prof, ppmm, lo_mm, hi_mm, spread)
 
     lo, hi = FA_SEARCH_MM
@@ -933,7 +1033,7 @@ def full_art_frame(rgb: np.ndarray, cut: dict, ppmm: float) -> dict:
         if found is None or found[1] < FA_MIN_AGREEMENT:
             out[side] = (None, 0.0 if found is None else found[1])
         else:
-            out[side] = found
+            out[side] = (_fa_inset(side, cut, data[side][3], found[0]), found[1])
     return out
 
 
@@ -1485,10 +1585,26 @@ def _analyse_crop(crop: Image.Image, ppmm: float, quarter_turns: int | None = No
         result["frameConfidence"] = round(float(np.mean(confs)), 3)
     else:
         frame = {s: None for s in SIDES}
-        # No flat border colour anywhere: try reading a full-art frame from
-        # texture and colour together (see full_art_frame). Sides it can't
-        # confirm stay empty and fall through to the rough guess below.
-        found_fa = full_art_frame(arr, cut, ppmm)
+        # No border colour the band could trace all round. A plainly bordered
+        # card under uneven light lands here too, and its frame is the first
+        # step in from each side's own border (flat_border_frame); trust that
+        # when it holds on at least three sides. Otherwise read a full-art
+        # frame from texture and colour together (see full_art_frame). Sides
+        # neither can confirm stay empty and fall through to the rough guess.
+        found_flat = flat_border_frame(arr, cut, ppmm)
+        flat_sides = {s: v for s, v in found_flat.items()
+                      if v[0] is not None and 0.7 <= v[0] / ppmm <= 6.5}
+        if len(flat_sides) >= 3:
+            agreements = []
+            for side, (inset, agree) in flat_sides.items():
+                frame[side] = cut[side] + inset if side in ("left", "top") else cut[side] - inset
+                agreements.append(agree)
+            result["kind"] = "bordered"
+            flags.append("frame-from-flat-border")
+            result["frameConfidence"] = round(float(np.mean(agreements)) * len(agreements) / 4.0, 3)
+            found_fa = {}
+        else:
+            found_fa = full_art_frame(arr, cut, ppmm)
         agreements = []
         for side, (inset, agree) in found_fa.items():
             if inset is None:
@@ -1587,10 +1703,43 @@ def ceiling_for(worst: float) -> dict:
 
 # --------------------------------------------------------------------------
 
+def _dpi_from_cards(cards: list, dpi: float) -> float | None:
+    """The dpi that makes the cards found measure 63 x 88 mm, from cards whose
+    outline was traced and is card-shaped; None if there are none."""
+    est = []
+    for card in cards:
+        size = card.get("cardSizeMm")
+        if not size or not all(size):
+            continue
+        w, h = sorted(size)
+        if 0.68 <= w / h <= 0.75:
+            est.append(dpi * (w + h) / sum(CARD_MM))
+    return float(np.median(est)) if est else None
+
+
 def analyse_sheet(path: str, progress=None) -> dict:
     if progress:
         progress("reading the scan and finding cards on it")
     sheet = get_sheet(path)
+    data = _analyse_sheet_at(sheet, progress)
+    if not sheet.dpi_known:
+        # No scanner resolution: measure again at the scale the cards' own
+        # size gives. Ratios don't move; millimetres and the margin to the
+        # 10 line do. With no card traced the stand-in stays, and the page
+        # takes the scale from the outer guides once they're placed.
+        dpi = _dpi_from_cards(data["cards"], sheet.dpi)
+        if dpi and abs(dpi - sheet.dpi) / sheet.dpi > 0.02:
+            sheet.dpi = round(dpi, 1)
+            _SCALE_FROM_CARDS[_file_tag(sheet.path)] = sheet.dpi
+            if progress:
+                progress("no scanner resolution in the file: measuring again at the card's own size")
+            data = _analyse_sheet_at(sheet, progress)
+        for card in data["cards"]:
+            card["flags"].append("scale-from-card-size")
+    return data
+
+
+def _analyse_sheet_at(sheet: Sheet, progress=None) -> dict:
     regions = segment(sheet)
     cards = []
     for region in regions:

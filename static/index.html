@@ -67,6 +67,8 @@
   --error-3: var(--berry-3); --error-9: var(--berry-9); --error-11: var(--berry-11);
   --verdict-miss: var(--berry-11); --verdict-10-fill: var(--rose-gold-8); --verdict-10-sheen: var(--rose-gold-6);
   --verdict-10-text: var(--rose-gold-ink);
+  /* a grade within the measuring error of the 10 line: Cheppy's ruler yellow */
+  --verdict-close: #8a6500;
   --guide-core: var(--cream-1); --guide-outline: var(--berry-ink); --guide-active: var(--rose-gold-6);
   /* alias (Phase 4 additions) */
   --focus-ring: var(--berry-11);
@@ -92,6 +94,7 @@
   --mist-11: #bcb5ba; --berry-3: #311923; --berry-9: #c76e94; --berry-10: #d982a6; --berry-11: #f099bc; --berry-on-solid: #140a0e;
   --success-3: #1a261a; --success-9: #84cc86; --success-11: #9bc49b;
   --warning-3: #262219; --warning-9: #ceb47e; --warning-11: #c5b696;
+  --verdict-close: #f2cf5b;
   --info-3: #1b2329; --info-9: #7aabce; --info-11: #9fbcd1;
   --background: var(--plum-3); --surface: var(--plum-4); --surface-raised: var(--plum-5); --surface-hover: var(--plum-5);
   --door-tint: var(--plum-4); --door-tint-hover: var(--plum-5);
@@ -110,6 +113,7 @@
   --mist-11: #bcb5ba; --berry-3: #311923; --berry-9: #c76e94; --berry-10: #d982a6; --berry-11: #f099bc; --berry-on-solid: #140a0e;
   --success-3: #1a261a; --success-9: #84cc86; --success-11: #9bc49b;
   --warning-3: #262219; --warning-9: #ceb47e; --warning-11: #c5b696;
+  --verdict-close: #f2cf5b;
   --info-3: #1b2329; --info-9: #7aabce; --info-11: #9fbcd1;
   --background: var(--plum-3); --surface: var(--plum-4); --surface-raised: var(--plum-5); --surface-hover: var(--plum-5);
   --door-tint: var(--plum-4); --door-tint-hover: var(--plum-5);
@@ -279,6 +283,7 @@ main{display:grid;grid-template-columns:196px minmax(0,1fr) 320px;min-height:0}
   .phVerdict .l2{grid-column:1/-1;display:flex;justify-content:space-between;font-size:var(--text-sm)}
   .phVerdict .l2 .cue{color:var(--accent-text)}
   .phVerdict .l2 .miss{color:var(--verdict-margin-miss-fg)}
+  .phVerdict .l2 .close{color:var(--verdict-close)}
   .phVerdict .ext{display:none;flex-direction:column;gap:4px;padding:0 var(--space-3) var(--space-2);font-size:var(--text-sm);color:var(--text-secondary)}
   .phVerdict.open .ext{display:flex}
   .phVerdict.open .l2 .cue{transform:rotate(180deg)}
@@ -288,10 +293,23 @@ main{display:grid;grid-template-columns:196px minmax(0,1fr) 320px;min-height:0}
   .phVerdict .others{all:unset;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;color:var(--text);
     border-top:var(--stroke-hairline) solid var(--border-subtle)}
   .phVerdict .others sup{color:var(--verdict-mark-fg)}
-  .phChip{display:block;position:absolute;left:0;bottom:0;background:var(--surface-raised);color:var(--text);font-size:var(--text-xs);
+  .phBar{display:flex;flex:none;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:36px}
+  #canvasWrap[hidden] + .phBar{display:none}
+  .phChip{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--surface-raised);color:var(--text);font-size:var(--text-xs);
     padding:4px var(--space-3);border-radius:var(--radius-pill);box-shadow:var(--shadow-1);font-variant-numeric:tabular-nums;pointer-events:none}
   .phChip:empty{display:none}
   .phChip.mode{background:var(--accent-bg-subtle);color:var(--accent-text)}
+  /* O/I handles (user decision 2026-12-02; were E/F until the Outer/Inner rename): the loupe floats beside the picked
+     handle, toward the card's middle and clear of the thumb, with a leader to the spot */
+  main .loupe.float{right:auto;bottom:auto;pointer-events:none;transition:left .12s,top .12s}
+  main .loupe.float svg{width:132px;height:132px}
+  #phLead{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .phSpot{display:block;flex:none;margin-left:auto;
+    min-height:36px;padding:0 var(--space-3);border:0;border-radius:var(--radius-pill);
+    background:var(--surface-raised);color:var(--text);font-size:var(--text-xs);font-weight:600;box-shadow:var(--shadow-1);
+    white-space:nowrap;font-variant-numeric:tabular-nums}
+  .phSpot[hidden]{display:none}
+  .phSpot b{color:var(--accent-text);font-weight:700}
   .phStrip{display:flex;flex:none;height:52px;align-items:center;gap:var(--space-2);padding:0 var(--space-4);overflow-x:auto}
   .phStrip .count{font-size:var(--text-xs);font-weight:600;white-space:nowrap;color:var(--text-secondary);padding-right:var(--space-1)}
   .phStrip .c{flex:none;width:44px;min-height:52px;padding:0;border-radius:var(--radius-field);display:flex;flex-direction:column;
@@ -302,7 +320,7 @@ main{display:grid;grid-template-columns:196px minmax(0,1fr) 320px;min-height:0}
   .phDock{display:flex;flex-direction:column;flex:none;gap:var(--space-2);padding:0 var(--space-4);margin-top:var(--space-2)}
   .phPick,.phMove{display:flex;gap:8px;height:48px}
   .phMove{height:52px}
-  .phDock.left .phMove{flex-direction:row-reverse}
+  .phDock.left .phMove .seg{order:3}     /* arrows to the left, still ◀ then ▶ (▲ then ▼) */
   .phDock .seg{display:flex;border:var(--stroke-hairline) solid var(--key-edge);border-radius:var(--key-radius);overflow:hidden}
   .phDock .seg button{flex:1;min-width:0;min-height:0;height:100%;border:0;border-radius:0;background:var(--key-bg);padding:0 4px;font-size:var(--text-sm)}
   .phDock .seg button+button{border-left:var(--stroke-hairline) solid var(--key-edge)}
@@ -371,6 +389,7 @@ main{display:grid;grid-template-columns:196px minmax(0,1fr) 320px;min-height:0}
 .stage{padding:var(--space-5);overflow:auto;display:flex;flex-direction:column;gap:var(--space-4);min-width:0;background:var(--stage)}
 .canvas{position:relative;max-width:620px;margin:0 auto;width:100%}
 .canvas svg{display:block;width:100%;height:auto;touch-action:none;border-radius:var(--radius-field)}
+#phLead{display:none}   /* phone only; .canvas svg would otherwise show it */
 kbd{font-family:var(--font-body);font-size:var(--text-xs);border:var(--stroke-hairline) solid var(--border);
   border-bottom-width:2px;border-radius:6px;padding:0 5px;color:var(--text-secondary);background:var(--surface)}
 .loupe{position:absolute;top:var(--space-2);right:var(--space-2);display:flex;flex-direction:column;align-items:center;gap:var(--space-1);
@@ -418,10 +437,19 @@ main:has(> #readout[hidden]) > .stage{grid-column:2 / -1}
 .vPill.miss{color:var(--verdict-pill-miss-fg);border-color:var(--verdict-pill-miss-edge)}
 .vMargin{font-size:var(--text-lg);color:var(--verdict-margin-fg);font-variant-numeric:tabular-nums}
 .vMargin.miss{color:var(--verdict-margin-miss-fg)}
+.vPill.close{background:none;color:var(--verdict-close);border-color:var(--verdict-close)}
+.vMargin.close{color:var(--verdict-close)}
 .vAxes{display:grid;grid-template-columns:auto auto 1fr;gap:2px var(--space-3);font-size:var(--text-sm);
   color:var(--verdict-axes-fg);font-variant-numeric:tabular-nums;align-items:baseline}
 .vAxes .worse{color:var(--verdict-axes-worse-fg);font-weight:600}
 .vAxes .mm{font-size:var(--text-xs)}
+.vTilt{margin:0;font-size:var(--text-xs);color:var(--verdict-axes-fg);font-variant-numeric:tabular-nums;line-height:1.5}
+.vTilt .turn{display:inline-block;margin-bottom:2px;padding:1px var(--space-2);border-radius:var(--radius-pill);
+  background:var(--accent-bg-subtle,rgba(249,195,186,.35));color:var(--accent-text,inherit);font-weight:600}
+.group .seg{display:inline-flex;border:var(--stroke-hairline) solid var(--border);border-radius:var(--radius-pill);overflow:hidden}
+.group .seg button{min-height:28px;border:0;border-radius:0;background:transparent;padding:0 var(--space-3);font-size:var(--text-sm)}
+.group .seg button+button{border-left:var(--stroke-hairline) solid var(--border)}
+.group .seg button[aria-pressed=true]{background:var(--accent-bg-subtle,rgba(249,195,186,.35));color:var(--accent-text,inherit);font-weight:700}
 .vOthers{all:unset;cursor:pointer;font-size:var(--text-sm);color:var(--verdict-others-fg);
   font-variant-numeric:tabular-nums;padding:var(--space-1) 0;border-top:var(--stroke-hairline) solid var(--verdict-rule);padding-top:var(--space-3)}
 .vOthers:focus-visible{outline:var(--ring-width) solid var(--ring-color);outline-offset:var(--ring-offset);border-radius:6px}
@@ -579,6 +607,7 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
 .cardTile .ratio{font-size:var(--text-lg);font-weight:700;font-variant-numeric:tabular-nums}
 .cardTile .vPill{font-size:var(--text-sm);padding:2px var(--space-2)}
 .cardTile .m{font-size:var(--text-xs);color:var(--card-tile-meta);font-variant-numeric:tabular-nums;line-height:1.45}
+.cardTile .m.close{color:var(--verdict-close)}
 .emptyState{padding:var(--space-6) 0;color:var(--text-secondary);max-width:52ch}
 .linkish{border:none;background:none;color:var(--accent-text);padding:0;font-weight:600;min-height:0;
   text-decoration:underline;text-underline-offset:2px}
@@ -736,6 +765,7 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
       <div class="ext" id="phExt">
         <div class="row"><span id="phCapLR">L / R</span><b id="phLR"></b><span id="phMmLR"></span></div>
         <div class="row"><span id="phCapTB">T / B</span><b id="phTB"></b><span id="phMmTB"></span></div>
+        <p class="vTilt" id="phTilt" hidden></p>
         <button class="others" id="phOthers" type="button"></button>
       </div>
     </section>
@@ -753,7 +783,7 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
     <div class="stage" id="stage">
       <div class="reading" id="reading" hidden>
         <img src="/static/brand/cheppy-mascot.png" alt="">
-        <span class="t">Reading the sheet&hellip;</span>
+        <span class="t">Cheppy&rsquo;s taking a peek&hellip;</span>
         <span class="spin busy"><span class="dot"></span><span id="readingText"></span></span>
       </div>
       <div class="empty" id="empty" hidden></div>
@@ -776,7 +806,14 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
             <button type="button" data-d="10" title="Nudge 0.2mm">&raquo;</button>
           </div>
         </div>
-        <span class="phOnly phChip" id="phChip"></span>
+        <!-- phone: the leader from the floating loupe to the spot it shows -->
+        <svg class="phOnly phLead" id="phLead" aria-hidden="true"></svg>
+      </div>
+      <!-- phone: what's picked, and Clearest spot, in a bar of their own under
+           the card, so neither sits over a corner of it -->
+      <div class="phOnly phBar" id="phBar">
+        <span class="phChip" id="phChip"></span>
+        <button type="button" class="phSpot" id="phSpot" hidden title="Slide this guide's handle, and the loupe, to where the colour change under it is sharpest">Clearest spot <b id="phSpotN"></b> &rsaquo;</button>
       </div>
     </div>
     <nav class="phOnly phStrip" id="phStrip" aria-label="Cards on this sheet" hidden></nav>
@@ -791,8 +828,8 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
           <button type="button" data-side="b" aria-pressed="false">Bottom</button>
         </div>
         <div class="seg kinds" role="group" aria-label="Guide">
-          <button type="button" data-kind="o" aria-pressed="false" title="Cut edge">Edge</button>
-          <button type="button" data-kind="i" aria-pressed="false" title="Print frame">Frame</button>
+          <button type="button" data-kind="o" aria-pressed="false" title="Outer line: the card's cut edge">Outer</button>
+          <button type="button" data-kind="i" aria-pressed="false" title="Inner line: where the print starts">Inner</button>
         </div>
       </div>
       <div class="phMove">
@@ -819,6 +856,7 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
           <span id="capLR">L / R</span><b id="vLR">&mdash;</b><span class="mm" id="mmLR"></span>
           <span id="capTB">T / B</span><b id="vTB">&mdash;</b><span class="mm" id="mmTB"></span>
         </div>
+        <p class="vTilt" id="vTilt" hidden></p>
         <p class="vNote" id="vGradeNote"></p>
         <p class="vChanged" id="vChanged" hidden></p>
         <button class="vOthers" id="gradersMini" type="button"></button>
@@ -846,6 +884,13 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
             <button type="button" data-a="0.5" title="+0.5&deg;">&raquo;</button>
           </div>
         </div>
+        <div class="row"><span class="lab">Guides</span>
+          <div class="seg" id="guideMode" role="group" aria-label="Guides">
+            <button type="button" data-m="straight" aria-pressed="true" title="One position per side">Straight</button>
+            <button type="button" data-m="two" aria-pressed="false" title="Two handles per line, so a line can tilt with a turned print">Two-point</button>
+          </div>
+        </div>
+        <div class="hint" id="guideModeHint" hidden>Drag a handle to tilt a line &middot; drag the line to move it</div>
         <div class="row">
           <label class="check"><input type="checkbox" id="showFlaws" checked>Flaw overlay</label>
           <label class="check" title="Pairs Top+Right and Left+Bottom"><input type="checkbox" id="eReaderToggle">e-Reader card</label>
@@ -874,6 +919,7 @@ a.cardTile:hover .thumb{box-shadow:var(--card-tile-shadow-hover);transform:trans
         <button class="it" data-act="rot" type="button">&#8635; Rotate 90&deg;</button>
         <button class="it" data-act="straighten" type="button">Straighten guides <span class="meta" id="mStraight">+0.00&deg;</span></button>
         <button class="it" data-act="ereader" type="button" role="switch" id="mEReader">e-Reader card <span class="sw"></span></button>
+        <button class="it" data-act="twopoint" type="button" role="switch" id="mTwoPoint" title="Moving a handle tilts its line about the far end, to follow a turned print">Two-point guides <span class="sw"></span></button>
         <button class="it" data-act="graders" type="button">Compare graders <span class="meta">&rsaquo;</span></button>
         <button class="it" data-act="undo" type="button" id="mUndo" hidden>Undo changes</button>
         <button class="it" data-act="withdraw" type="button" id="mWithdraw" hidden>Withdraw confirmation</button></div>
@@ -949,13 +995,34 @@ function setStatus(text,busy){
   $('status').hidden=true; $('statusText').textContent='';
   if(text) toast(text,null,null,5000);
 }
+// The measuring code reports plain technical stages (they stay as-is in the
+// server log); people see them in Cheppy's voice. Unknown labels pass through.
+const CUTE_STAGE={
+  'reading the picture':'Opening your picture',
+  'reading the scan and finding cards on it':'Spotting your cards',
+  'reading the photo and finding the card in it':'Spotting your card',
+  'correcting the camera angle':'Straightening out the tilt',
+  'no background margin found; trusting the image\'s own edges':'Snug crop! Using the photo’s edges',
+  'outer trace looks oversized, looking for the card inside it':'Hmm, looking a little closer',
+  'checking which way up the card is':'Figuring out which way is up',
+  'tracing the cut edge and printed frame':'Tracing the outer edge and border lines',
+  'straightening and re-tracing':'Smoothing out a crooked line',
+  'checking corners and edges':'Inspecting the corners and edges up close',
+  'preparing the card images':'Tidying up the card pictures',
+};
+function cuteStage(s){
+  if(!s) return '';
+  const m=/^card (\d+) of (\d+): (.*)$/.exec(s);
+  if(m) return `Card ${m[1]} of ${m[2]} · ${cuteStage(m[3])}`;
+  return CUTE_STAGE[s]||s;
+}
 function setBusy(label,pollPath){
   const t0=performance.now();
   let stage='';
   setStatus(label,true);
   statusTimer=setInterval(async()=>{
     const elapsed=((performance.now()-t0)/1000).toFixed(0);
-    showBusyText(`${stage||label} · ${elapsed}s`);
+    showBusyText(`${cuteStage(stage)||label} · ${elapsed}s`);
     if(!pollPath) return;
     try{
       const st=await bench.stage(pollPath);
@@ -975,6 +1042,27 @@ const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAt
 // the same before and after), which is why nothing downstream needs to
 // know the frame is rotated except how a point maps onto it.
 const guidePivot=c=>({cx:(c.g.ol+c.g.or)/2, cy:(c.g.ot+c.g.ob)/2});
+// Two-point guides (user decision 2026-12-02): a print can sit turned inside
+// its border -- a Rocket's Mewtwo ex in a slab had its art 0.3 deg clockwise,
+// so its left border ran 2.4 mm at the top and 2.2 at the bottom -- and one
+// position per side can't show that. Each guide may tilt: g.tilt[k] is its
+// slope in the guide frame (px across per px along) and g[k] stays where it
+// crosses the middle of the crop, so a card with no tilt reads exactly as it
+// always did. A side is read at two stations, where its two handles sit, and
+// the grade goes on the worse one.
+const TILT_MAX=Math.tan(3*Math.PI/180);
+const STATIONS=[0.15,0.85];
+const isV=k=>'lr'.includes(k[1]);
+const tiltOf=(g,k)=>(g&&g.tilt&&g.tilt[k])||0;
+const midAlong=(c,k)=>(isV(k)?c.cropSize[1]:c.cropSize[0])/2;
+// guide k's across-position at `t` along its side (guide frame)
+const gAt=(c,k,t,g=c.g)=>g[k]+tiltOf(g,k)*(t-midAlong(c,k));
+// where along its side station i sits: a fraction of the card's outer span
+function stationAlong(c,k,i,g=c.g){ const [a,b]=isV(k)?[g.ot,g.ob]:[g.ol,g.or]; return a+STATIONS[i]*(b-a); }
+const anyTilt=g=>!!(g&&g.tilt)&&Object.values(g.tilt).some(v=>Math.abs(v)>1e-7);
+// a guide's turn in degrees, clockwise on screen positive, whichever way it runs
+const tiltDeg=(k,slope)=>{ const a=Math.atan(slope)*180/Math.PI; return isV(k)?-a:a; };
+const twoPointOn=()=>!!prefs.twoPoint;
 function rotatePoint(px,py,cx,cy,deg){
   const t=deg*Math.PI/180, s=Math.sin(t), co=Math.cos(t), dx=px-cx, dy=py-cy;
   return {x:cx+dx*co-dy*s, y:cy+dx*s+dy*co};
@@ -1015,8 +1103,8 @@ const FLAG_TEXT={
 // single authoritative numeric table, so its figures here are the
 // best-corroborated community consensus, not a company document -- expect
 // more real variation there than the other three.
-const GUIDE_NAME={ol:'Left cut edge',il:'Left print frame',ir:'Right print frame',or:'Right cut edge',
-  ot:'Top cut edge',it:'Top print frame',ib:'Bottom print frame',ob:'Bottom cut edge'};
+const GUIDE_NAME={ol:'Left outer line',il:'Left inner line',ir:'Right inner line',or:'Right outer line',
+  ot:'Top outer line',it:'Top inner line',ib:'Bottom inner line',ob:'Bottom outer line'};
 const PROVIDERS=[
   {name:'PSA', full:'Professional Sports Authenticator', tiers:[
     {grade:'PSA 10',label:'Gem Mint',bestMax:55,worstMax:55,back:'75/25',
@@ -1214,7 +1302,7 @@ function settle(id){
       }
       if(st.state==='done'){
         const a=st.analysis;
-        STAGE[id]='Keeping the card pictures…';
+        STAGE[id]='Saving your card snapshots…';
         for(let i=0;i<a.cards.length;i++) await keepCardImage(rec,i);
         rec=await LocalLib.getSheet(id)||rec;   // re-read: it may have been dismissed meanwhile
         Object.assign(rec,{state:'ready', analysis:a, cardCount:a.cards.length,
@@ -1225,8 +1313,8 @@ function settle(id){
         rec.state='error'; rec.error=st.error||'This picture couldn’t be measured.';
         await LocalLib.putSheet(rec); throw new Error(rec.error);
       }
-      STAGE[id]=st.state==='waiting'?'Waiting for room on the server…'
-        :st.state==='queued'?'Queued…':(st.stage||'Measuring…');
+      STAGE[id]=st.state==='waiting'?'Huddling up while a spot opens…'
+        :st.state==='queued'?'Standing in line, almost our turn…':(st.stage||'Getting the ruler out…');
       await new Promise(res=>setTimeout(res,800));
     }
   })();
@@ -1377,10 +1465,11 @@ const localBench={
 async function uploadToJobs(files){
   const made=[], problems=[], maxMb=MODE.maxUploadMb;
   for(const [n,f] of files.entries()){
-    showBusyText(`Uploading ${n+1} of ${files.length}…`);
-    $('uploadStatus').textContent=`Uploading ${n+1} of ${files.length}…`;
+    showBusyText(`Sending picture ${n+1} of ${files.length}…`);
+    $('uploadStatus').textContent=`Sending picture ${n+1} of ${files.length}…`;
     if(maxMb&&f.size>maxMb*1024*1024){ problems.push(`${f.name} is over ${maxMb} MB — a phone photo is plenty`); continue; }
     const form=new FormData(); form.append('file',f,f.name);
+    if(f.cheppyCapture) form.append('capture',JSON.stringify(f.cheppyCapture));   // how the in-app camera took it
     let r, d={};
     try{ r=await fetch('/api/jobs',{method:'POST',body:form}); d=await r.json().catch(()=>({})); }
     catch(e){ problems.push('Could not reach the server'); break; }
@@ -1478,7 +1567,7 @@ async function uploadFiles(list){
   const files=[...list].filter(f=>f.type.startsWith('image/')||/\.(tiff?)$/i.test(f.name));
   const say=t=>{ $('uploadStatus').textContent=t; setStatus(t,false); };
   if(!files.length){ say('Those don’t look like image files.'); return; }
-  $('uploadStatus').textContent=`Uploading ${plural(files.length,'file')}…`;
+  $('uploadStatus').textContent=`Sending ${plural(files.length,'picture')} to Cheppy…`;
   setStatus($('uploadStatus').textContent,true);
   if(LOCAL()){
     let d;
@@ -1494,6 +1583,8 @@ async function uploadFiles(list){
   }
   const form=new FormData();
   files.forEach(f=>form.append('files',f));
+  const caps=Object.fromEntries(files.filter(f=>f.cheppyCapture).map(f=>[f.name,f.cheppyCapture]));
+  if(Object.keys(caps).length) form.append('capture',JSON.stringify(caps));   // keyed by file name
   try{
     const d=await getJSON('/api/upload',{method:'POST',body:form});
     if(d.error){ say(d.error); return; }
@@ -1633,20 +1724,23 @@ function drawLibrary(){
     if(c.path){ t.href=sheetHash(c.path,c.index); t.onclick=()=>{ benchFrom='#/library'; }; }
     else t.title='This scan isn’t on this machine, so it can’t be opened here.';
     const g=c.ceiling;
-    const pill = g===''||g==null ? '' : g==='<7' ? '<span class="vPill miss">Below 7</span>'
-      : `<span class="vPill ${+g>=10?'is10':'miss'}">PSA ${g}</span>`;
     const capA=c.eReader?'T/R':'L/R', capB=c.eReader?'L/B':'T/B';
     const worseLR = c.lr && c.tb ? Math.max(...c.lr.split('/').map(Number))>=Math.max(...c.tb.split('/').map(Number)) : !!c.lr;
     const ratio = worseLR ? c.lr : c.tb;
     const mm = worseLR ? [c.leftMm,c.rightMm] : [c.topMm,c.bottomMm];
-    const m = (mm[0]!=null&&mm[1]!=null&&g!==''&&g!=null) ? marginText(marginTo10(mm.map(Number))) : '';
+    const mRaw = (mm[0]!=null&&mm[1]!=null&&g!==''&&g!=null) ? marginTo10(mm.map(Number)) : null;
+    const call = tenCall(g, mRaw), close = !!call;
+    const m = mRaw==null ? '' : (call==='close9'?'Close call · ':'')+marginText(mRaw);
+    const pill = g===''||g==null ? '' : g==='<7' ? '<span class="vPill miss">Below 7</span>'
+      : call==='risky' ? '<span class="vPill close" title="Close enough to the 10 line that measuring could tip it either way">Risky 10</span>'
+      : `<span class="vPill ${close?'close':+g>=10?'is10':'miss'}">PSA ${g}</span>`;
     const when=c.confirmedAt?new Date(c.confirmedAt).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
     t.innerHTML=`<div class="thumb"><img loading="lazy" alt="Card ${(c.index??0)+1}"
         src="${store.libraryThumbUrl(c)}">
         ${c.changed?'<span class="chip c-changed" title="Changed since confirmed">Changed</span>':''}</div>
       <span class="tl">Centering</span>
       <span class="r"><span class="ratio">${esc(ratio||'—')}</span>${pill}</span>
-      ${m?`<span class="m">${esc(m)}</span>`:''}
+      ${m?`<span class="m${close?' close':''}">${esc(m)}</span>`:''}
       ${c.warning?`<span class="m warn">⚠ ${esc(c.warning)}</span>`:''}
       <span class="m">${capA} ${esc(c.lr||'—')} · ${capB} ${esc(c.tb||'—')}</span>
       <span class="m" title="${esc(c.sheet)}">${c.path?esc(when):'Not on this machine'} · card ${(c.index??0)+1}</span>`;
@@ -1701,8 +1795,9 @@ async function openSheet(path,cardIndex,refresh){
   phStraighten=false; phone();             // phone header shows the sheet; its card controls wait
   // the mascot holds the stage while the sheet is read (DESIGN.md "Brand")
   $('reading').hidden=false;
-  $('reading').querySelector('.t').textContent=refresh?'Re-detecting…':'Reading the sheet…';
-  setBusy(refresh?'Re-detecting…':'Reading the sheet…', path);
+  const hello=refresh?'Taking another look…':'Cheppy’s taking a peek…';
+  $('reading').querySelector('.t').textContent=hello;
+  setBusy(hello, path);
   $('again').disabled=true;
   const fail=msg=>{ $('reading').hidden=true; setStatus('',false); $('empty').hidden=false; $('empty').textContent=msg; };
   try{
@@ -1903,7 +1998,7 @@ function show(i){
   const lines=el('g',{id:'lines'}); cv.appendChild(lines);
   ['ol','il','ir','or'].forEach(k=>addGuide(lines,k,'v',c));
   ['ot','it','ib','ob'].forEach(k=>addGuide(lines,k,'h',c));
-  lastGuide=null; loupeAt={v:null,h:null};
+  lastGuide=null; loupeAt={v:null,h:null}; phHandlesReset();
   paint();
 }
 
@@ -1951,6 +2046,23 @@ function addGuide(par,key,axis,c){
   // sized in screen pixels at paint time
   ['tab','tab2'].forEach(cls=>g.appendChild(el('rect',{class:cls,...ns,
     fill:'var(--handle-fill)',stroke:'var(--handle-edge)','stroke-width':1})));
+  // two-point mode: a round handle at each station; dragging one turns the
+  // line about the other (tiltAt). Sized in screen pixels at paint time.
+  [0,1].forEach(i=>{
+    const tp=el('g',{class:'tp','data-i':i,style:'cursor:move'});
+    tp.appendChild(el('circle',{fill:'var(--guide-core)',stroke:'var(--guide-outline)'}));
+    const tt=el('text',{'text-anchor':'middle','font-weight':800,fill:'var(--guide-outline)','font-family':'Figtree, sans-serif'});
+    tt.textContent=outer?'O':'I'; tp.appendChild(tt);
+    titled(tp,`${GUIDE_NAME[key]} · ${i?(axis==='v'?'bottom':'right'):(axis==='v'?'top':'left')} handle: drag to tilt`);
+    g.appendChild(tp);
+  });
+  // phone: the O/I handle (a second one per guide in two-point mode, one per end)
+  [0,1].forEach(e=>{
+    const ph=el('g',{class:'ph','data-e':e});
+    ph.appendChild(el('rect',{stroke:'var(--guide-outline)'}));
+    const phT=el('text',{'text-anchor':'middle','font-weight':800,fill:'var(--guide-outline)','font-family':'Figtree, sans-serif'});
+    phT.textContent=outer?'O':'I'; ph.appendChild(phT); g.appendChild(ph);
+  });
   par.appendChild(g);
   const aimLoupe=p=>{ loupeAt[axis]=axis==='v'?p.y:p.x; };
   // A press only becomes a drag once the pointer has really moved. Clicking a
@@ -1965,20 +2077,32 @@ function addGuide(par,key,axis,c){
       if(Math.hypot(e.clientX-start.x,e.clientY-start.y)<DRAG_START_PX) return;
       g.dataset.drag='1';
     }
-    const p=toLocalGuideFrame(e); aimLoupe(p); set(key, axis==='v'?p.x:p.y); lastGuide=key; paint();
+    const p=toLocalGuideFrame(e), across=axis==='v'?p.x:p.y;
+    if(start.h!=null){
+      // a handle: turn the line about the other one; the loupe watches this end
+      const t=stationAlong(cards[cur],key,start.h);
+      loupeAt[axis]=t; tiltAt(key,across,t);
+    } else { aimLoupe(p); moveAt(key,across,axis==='v'?p.y:p.x); }
+    lastGuide=key; paint();
   };
-  g.addEventListener('pointerdown',e=>{g.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY};
-    aimLoupe(toLocalGuideFrame(e)); lastGuide=key; e.preventDefault(); paint();});
+  // on the phone the canvas itself handles touch: only the O/I handles pick a guide (see phAlongF)
+  g.addEventListener('pointerdown',e=>{ if(phoneMode()) return;
+    const hp=e.target.closest&&e.target.closest('.tp');
+    g.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY,h:hp?+hp.dataset.i:null};
+    if(start.h!=null) loupeAt[axis]=stationAlong(cards[cur],key,start.h); else aimLoupe(toLocalGuideFrame(e));
+    lastGuide=key; e.preventDefault(); paint();});
   g.addEventListener('pointermove',move);
-  g.addEventListener('pointerup',e=>{start=null;g.dataset.drag='';g.releasePointerCapture(e.pointerId);});
-  g.addEventListener('focus',()=>{lastGuide=key;paint();});
+  g.addEventListener('pointerup',e=>{ if(!start) return; start=null;g.dataset.drag='';g.releasePointerCapture(e.pointerId);});
+  // a tap focuses the guide under it, which on the phone is the topmost of two
+  // a hair apart, not the one meant -- so focus picks a guide only from the keyboard
+  g.addEventListener('focus',()=>{ if(performance.now()-phTouchAt<800) return; lastGuide=key;paint();});
   g.addEventListener('keydown',e=>{
     const step=(e.shiftKey?10:1)*cards[cur].pxPerMm*0.02;
     let d=0;
     if(e.key==='ArrowLeft'||e.key==='ArrowUp') d=-step;
     else if(e.key==='ArrowRight'||e.key==='ArrowDown') d=step;
     else return;
-    e.preventDefault(); lastGuide=key; set(key,cards[cur].g[key]+d); paint();
+    e.preventDefault(); lastGuide=key; nudgeGuide(key,d,loupeAlong(cards[cur],key)); paint();
   });
 }
 
@@ -2011,25 +2135,90 @@ function set(k,v){
   else if(k==='ob') g.ob=lim(g.ib+2,h+edge);
   changed(c);
 }
+// Move guide k so it passes through `v` at `t` along its side, keeping its tilt.
+function moveAt(k,v,t){ const c=cards[cur]; set(k, v-tiltOf(c.g,k)*(t-midAlong(c,k))); }
+// Put guide k through `v` at `t`, turning it about whichever station is
+// further away -- dragging a handle tilts its line around the other handle.
+function tiltAt(k,v,t){
+  const c=cards[cur], s0=stationAlong(c,k,0), s1=stationAlong(c,k,1);
+  tiltAbout(k,v,t,Math.abs(t-s0)>=Math.abs(t-s1)?s0:s1);
+}
+// Put guide k through `v` at `t`, turning it about the point at `tp` along it.
+function tiltAbout(k,v,t,tp){
+  const c=cards[cur], g=c.g;
+  if(Math.abs(t-tp)<4*c.pxPerMm){ moveAt(k,v,t); return; }
+  const pp=gAt(c,k,tp), slope=Math.max(-TILT_MAX,Math.min(TILT_MAX,(v-pp)/(t-tp)));
+  g.tilt={...(g.tilt||{}),[k]:slope};       // a new object: g0 and the snapshot share the old one
+  set(k, pp-slope*(tp-midAlong(c,k)));
+}
+// A nudge by d px. Straight: the whole line. Two-point: at `t` (where the loupe
+// looks), turning about the far station, so each end can be lined up in turn.
+function nudgeGuide(k,d,t){
+  const c=cards[cur];
+  if(phTwo()){ const [a,b]=phSpan(c,k), f=phFracs(k); tiltAbout(k,gAt(c,k,t)+d,t,a+f[1-phEnd]*(b-a)); }
+  else if(twoPointOn()&&t!=null) tiltAt(k,gAt(c,k,t)+d,t);
+  else set(k,c.g[k]+d);
+}
+// where along the picked guide the loupe is looking (guide frame)
+function loupeAlong(c,k){
+  if(phoneMode()) return isV(k)?phHandleAt(c,k).y:phHandleAt(c,k).x;
+  const {cx,cy}=guidePivot(c);
+  return isV(k)?(loupeAt.v??cy):(loupeAt.h??cx);
+}
+
+// The four border bands as polygons in the guide frame: each runs between its
+// outer and inner guide, so a tilted guide gives a tapering band.
+function guideBands(c,map=(x,y)=>[x,y]){
+  const g=c.g, P=pts=>pts.map(([x,y])=>map(x,y).map(v=>v.toFixed(2)).join(',')).join(' ');
+  const V=(k,y)=>[gAt(c,k,y),y], H=(k,x)=>[x,gAt(c,k,x)];
+  const xl=g.il, xr=g.ir;
+  return [
+    P([V('ol',g.ot),V('il',g.ot),V('il',g.ob),V('ol',g.ob)]),
+    P([V('ir',g.ot),V('or',g.ot),V('or',g.ob),V('ir',g.ob)]),
+    P([H('ot',xl),H('ot',xr),H('it',xr),H('it',xl)]),
+    P([H('ib',xl),H('ib',xr),H('ob',xr),H('ob',xl)]),
+  ];
+}
+
+// A picture with no scanner resolution (a slab image saved from a web page, a
+// screenshot) has no real scale of its own: the server flags it, and its
+// millimetres come from the card's own size between the outer guides, 63 x 88
+// mm, once those look like a card. Ratios never depend on it; millimetres and
+// the margin to the 10 line do -- a PSA slab picture read as a 600 dpi scan
+// showed borders 40% too thin (2026-12-04).
+function syncScale(c){
+  if(!(c.flags||[]).includes('scale-from-card-size')) return;
+  const g=c.g, w=Math.abs(g.or-g.ol), h=Math.abs(g.ob-g.ot), [a,b]=w<h?[w,h]:[h,w];
+  if(a>0 && a/b>=0.69 && a/b<=0.745) c.pxPerMm=(a+b)/(63+88);
+}
 
 function paint(){
+  syncScale(cards[cur]);
   const c=cards[cur], g=c.g, [w,h]=c.cropSize;
   const angle=c.guideAngleDeg||0, {cx,cy}=guidePivot(c);
   const xform=angle?`rotate(${angle} ${cx} ${cy})`:'';
   const bands=$('bands'); bands.textContent=''; bands.setAttribute('transform',xform);
   $('lines').setAttribute('transform',xform);
   $('straightenLabel').textContent=`${angle>0?'+':''}${angle.toFixed(2)}°`;
-  [[g.ol,g.il],[g.ir,g.or]].forEach(([a,z])=>bands.appendChild(el('rect',
-    {x:a,y:g.ot,width:Math.max(0,z-a),height:Math.max(0,g.ob-g.ot),fill:'var(--band)'})));
-  [[g.ot,g.it],[g.ib,g.ob]].forEach(([a,z])=>bands.appendChild(el('rect',
-    {x:g.il,y:a,width:Math.max(0,g.ir-g.il),height:Math.max(0,z-a),fill:'var(--band)'})));
+  guideBands(c).forEach(pts=>bands.appendChild(el('polygon',{points:pts,fill:'var(--band)'})));
   // user units per screen pixel, for anything specified in screen pixels
   const shown=$('cv').getBoundingClientRect().width, upx=shown>0?w/shown:1;
+  const onPhone=phoneMode();
   $('cv').querySelectorAll('#lines > g').forEach(node=>{
     const k=node.dataset.k, v=g[k], vert=node.dataset.a==='v';
+    // phone: this guide's O/I handle, the only place a finger picks it
+    node.querySelectorAll('.ph').forEach(ph=>{
+      const e=+ph.dataset.e, on=onPhone&&(e===0||phTwo()); ph.style.display=on?'':'none';
+      if(!on) return;
+      const p=phHandleAt(c,k,e), hw=(vert?18:32)*upx, hh=(vert?32:18)*upx, r=ph.firstChild, t=ph.lastChild;
+      const picked=k===lastGuide&&(!phTwo()||e===phEnd);
+      Object.entries({x:p.x-hw/2,y:p.y-hh/2,width:hw,height:hh,rx:9*upx,
+        fill:picked?'var(--handle-fill)':'var(--guide-core)','stroke-width':1.5*upx}).forEach(([a,b])=>r.setAttribute(a,b));
+      Object.entries({x:p.x,y:p.y+3.8*upx,'font-size':11*upx}).forEach(([a,b])=>t.setAttribute(a,b));
+    });
     const vis=node.querySelector('.vis'), hit=node.querySelector('.hit');
     const halo1=node.querySelector('.halo1'), halo2=node.querySelector('.halo2');
-    const x1=vert?v:0, y1=vert?0:v, x2=vert?v:w, y2=vert?h:v;
+    const x1=vert?gAt(c,k,0):0, y1=vert?0:gAt(c,k,0), x2=vert?gAt(c,k,h):w, y2=vert?h:gAt(c,k,w);
     [vis,hit,halo1,halo2].forEach(n=>{n.setAttribute('x1',x1);n.setAttribute('y1',y1);n.setAttribute('x2',x2);n.setAttribute('y2',y2);});
     const unplaced = k[0]==='i' && !g.placed[k[1]];
     const active=k===lastGuide;
@@ -2037,11 +2226,22 @@ function paint(){
     [vis,halo1].forEach(n=>n.setAttribute('opacity', unplaced?0.45:1));
     vis.setAttribute('stroke', active?'var(--guide-active)':'var(--guide-core)');
     node.querySelectorAll('.tab,.tab2').forEach((tab,i)=>{
-      tab.style.display=active?'':'none';
+      tab.style.display=active&&!onPhone?'':'none';
       const tw=(vert?8:24)*upx, th=(vert?24:8)*upx;
       tab.setAttribute('width',tw); tab.setAttribute('height',th); tab.setAttribute('rx',4*upx);
-      if(vert){ tab.setAttribute('x',v-tw/2); tab.setAttribute('y',i?h-th:0); }
-      else { tab.setAttribute('x',i?w-tw:0); tab.setAttribute('y',v-th/2); }
+      if(vert){ tab.setAttribute('x',gAt(c,k,i?h:0)-tw/2); tab.setAttribute('y',i?h-th:0); }
+      else { tab.setAttribute('x',i?w-tw:0); tab.setAttribute('y',gAt(c,k,i?w:0)-th/2); }
+    });
+    // two-point handles: on every guide while the mode is on (desktop; the
+    // phone turns a line with its one O/I handle instead)
+    const tpOn=twoPointOn()&&!onPhone;
+    node.querySelectorAll('.tp').forEach(tp=>{
+      tp.style.display=tpOn?'':'none'; if(!tpOn) return;
+      const t=stationAlong(c,k,+tp.dataset.i), q=vert?{x:gAt(c,k,t),y:t}:{x:t,y:gAt(c,k,t)};
+      const [ci,tx]=tp.children;
+      Object.entries({cx:q.x,cy:q.y,r:9*upx,'stroke-width':1.5*upx,
+        fill:active?'var(--guide-active)':'var(--guide-core)'}).forEach(([a,b])=>ci.setAttribute(a,b));
+      Object.entries({x:q.x,y:q.y+3.4*upx,'font-size':9.5*upx}).forEach(([a,b])=>tx.setAttribute(a,b));
     });
   });
   loupe(); readout(); rail(); updateDone(); phone();
@@ -2055,6 +2255,7 @@ function loupe(){
   wrap.classList.toggle('pin-bottom', lastGuide==='ot'||lastGuide==='it');
   wrap.classList.toggle('pin-left', lastGuide==='or'||lastGuide==='ir');
   wrap.classList.toggle('idle', !lastGuide);   // the phone hides an idle loupe
+  phPlaceLoupe();                              // the phone floats it beside the handle
   if(!lastGuide){
     const t=el('text',{x:100,y:104,'text-anchor':'middle',fill:'var(--text-secondary)','font-size':12,
       'font-family':'Figtree, sans-serif'});
@@ -2067,26 +2268,40 @@ function loupe(){
   $('nudgeCtl').querySelectorAll('button').forEach(b=>b.disabled=false);
   const c=cards[cur], g=c.g;
   const side={l:'left',r:'right',t:'top',b:'bottom'}[lastGuide[1]];
-  const mm=lastGuide[0]==='o'?null:Math.abs(g[lastGuide]-g['o'+lastGuide[1]])/c.pxPerMm;
+  const along=loupeAlong(c,lastGuide);
+  const mm=lastGuide[0]==='o'?null:Math.abs(gAt(c,lastGuide,along)-gAt(c,'o'+lastGuide[1],along))/c.pxPerMm;
   $('nudgeLabel').textContent=side;
-  $('loupeCap').textContent=`${side[0].toUpperCase()+side.slice(1)} · ${lastGuide[0]==='o'?'cut edge':'print frame'}`
-    +(mm!=null?` · ${mm.toFixed(2)} mm`:'');
+  const endName=phTwo()?(isV(lastGuide)?['top','bottom']:['left','right'])[phEnd]+' end':null;
+  $('loupeCap').textContent=`${side[0].toUpperCase()+side.slice(1)} · ${lastGuide[0]==='o'?'outer line':'inner line'}`
+    +(endName?` · ${endName}`:'')+(mm!=null?` · ${mm.toFixed(2)} mm`:'');
   const vert=lastGuide==='ol'||lastGuide==='il'||lastGuide==='ir'||lastGuide==='or';
   const angle=c.guideAngleDeg||0, {cx:pcx,cy:pcy}=guidePivot(c);
   // the guide's true position over the image is its local coordinate carried
   // through the same rotation the frame itself is drawn with -- so the loupe
   // zooms on where the line actually sits, not where it would sit unrotated
-  const localPt = vert?{x:g[lastGuide],y:loupeAt.v??pcy}:{x:loupeAt.h??pcx,y:g[lastGuide]};
+  // on the phone it looks where the picked handle sits
+  const localPt = phoneMode()?phHandleAt(c,lastGuide)
+    : vert?{x:gAt(c,lastGuide,along),y:along}:{x:along,y:gAt(c,lastGuide,along)};
   const centerPt = angle?rotatePoint(localPt.x,localPt.y,pcx,pcy,angle):localPt;
-  const z=8;
+  const z=phoneMode()?200/(6.5*c.pxPerMm):8;   // phone: about 6.5 mm across, so Outer and Inner both show
   const gg=el('g',{transform:`translate(${100 - centerPt.x*z} ${100 - centerPt.y*z}) scale(${z})`});
   const im=el('image',{x:0,y:0,width:c.cropSize[0],height:c.cropSize[1],preserveAspectRatio:'none'});
   im.setAttribute('href',imgUrl); gg.appendChild(im);
   sv.appendChild(gg);
-  const dir=angle?rotatePoint(vert?0:1,vert?1:0,0,0,angle):{x:vert?0:1,y:vert?1:0};
+  // the line's own direction (its tilt), turned with the frame
+  const sl=tiltOf(g,lastGuide), nl=Math.hypot(1,sl), d0={x:(vert?sl:1)/nl,y:(vert?1:sl)/nl};
+  const dir=angle?rotatePoint(d0.x,d0.y,0,0,angle):d0;
   const L=110, ln={x1:100-dir.x*L,y1:100-dir.y*L,x2:100+dir.x*L,y2:100+dir.y*L};
-  sv.appendChild(el('line',{...ln,stroke:'var(--guide-outline)','stroke-width':3}));
-  sv.appendChild(el('line',{...ln,stroke:'var(--guide-active)','stroke-width':1.2}));
+  const lw=phoneMode()?1.6:1;                   // the phone's loupe is drawn smaller per unit
+  sv.appendChild(el('line',{...ln,stroke:'var(--guide-outline)','stroke-width':3*lw}));
+  sv.appendChild(el('line',{...ln,stroke:'var(--guide-active)','stroke-width':1.2*lw}));
+  if(phoneMode()){   // the side's other guide, faint, so you can see which of the two you're on
+    const other=(lastGuide[0]==='o'?'i':'o')+lastGuide[1], off=(gAt(c,other,along)-gAt(c,lastGuide,along))*z;
+    const n=angle?rotatePoint(vert?1:0,vert?0:1,0,0,angle):{x:vert?1:0,y:vert?0:1};
+    const o={x1:ln.x1+n.x*off,y1:ln.y1+n.y*off,x2:ln.x2+n.x*off,y2:ln.y2+n.y*off};
+    sv.appendChild(el('line',{...o,stroke:'var(--guide-outline)','stroke-width':2.5,opacity:.6}));
+    sv.appendChild(el('line',{...o,stroke:'var(--guide-core)','stroke-width':1,opacity:.6,'stroke-dasharray':other[0]==='i'?'6 4':'none'}));
+  }
 }
 
 function split(a,b){const t=a+b;return t>0?[100*a/t,100*b/t]:null;}
@@ -2096,21 +2311,50 @@ function split(a,b){const t=a+b;return t>0?[100*a/t,100*b/t]:null;}
 // ratio -- the live readout, CSV/JSON, the graders modal, the report image
 // -- calls this instead of recomputing L/R/T/B itself, so toggling e-Reader
 // on a card is guaranteed to reach all of them, not whichever ones remembered.
-function axisPair(c){
-  const g=c.g, pm=c.pxPerMm, eReader=!!c.eReader;
-  const L=(g.il-g.ol)/pm, R=(g.or-g.ir)/pm, T=(g.it-g.ot)/pm, B=(g.ob-g.ib)/pm;
+// Two-point guides: each border is read at both stations (STATIONS) -- the
+// sides at the top and bottom handle, the ends at the left and right -- and
+// an axis reports its worse station, so a turned print grades on its worst
+// spot. With no tilt both stations agree and nothing changes. L/R/T/B are the
+// mean widths; the per-station readings ride along for the readout.
+function axisPair(c,g=c.g){
+  const pm=c.pxPerMm, eReader=!!c.eReader;
+  const wAt=(o,i,t,sgn)=>sgn*(gAt(c,i,t,g)-gAt(c,o,t,g))/pm;
+  const st=[0,1].map(n=>{
+    const tv=stationAlong(c,'il',n,g), th=stationAlong(c,'it',n,g);
+    return {L:wAt('ol','il',tv,1), R:wAt('or','ir',tv,-1), T:wAt('ot','it',th,1), B:wAt('ob','ib',th,-1)};
+  });
+  const mean=k=>(st[0][k]+st[1][k])/2;
+  const L=mean('L'), R=mean('R'), T=mean('T'), B=mean('B');
   const aOK = eReader ? (g.placed.t&&g.placed.r) : (g.placed.l&&g.placed.r);
   const bOK = eReader ? (g.placed.l&&g.placed.b) : (g.placed.t&&g.placed.b);
+  const pairA=x=>eReader?[x.T,x.R]:[x.L,x.R], pairB=x=>eReader?[x.L,x.B]:[x.T,x.B];
+  const worseOf=pairs=>{ const r=pairs.map(([a,b])=>split(a,b));
+    if(!r[0]||!r[1]) return {r:r[0]||r[1],mm:pairs[0],at:r,i:0};
+    const i=Math.max(...r[1])>Math.max(...r[0])?1:0; return {r:r[i],mm:pairs[i],at:r,i}; };
+  const A=worseOf(st.map(pairA)), Bx=worseOf(st.map(pairB));
+  // how far apart an axis's two stations read, in points of the first side
+  const spread=x=>x.at[0]&&x.at[1]?Math.abs(x.at[0][0]-x.at[1][0]):0;
   return {
     eReader, L, R, T, B,
-    lr: aOK ? (eReader?split(T,R):split(L,R)) : null,
-    tb: bOK ? (eReader?split(L,B):split(T,B)) : null,
+    lr: aOK ? A.r : null,
+    tb: bOK ? Bx.r : null,
     capLR: eReader?'Top / Right':'Left / Right',
     capTB: eReader?'Left / Bottom':'Top / Bottom',
-    mmLR: eReader?[T,R]:[L,R],
-    mmTB: eReader?[L,B]:[T,B],
+    mmLR: A.mm, mmTB: Bx.mm,
+    // per station: [first, second]; first = top for L/R, left for T/B
+    lrAt: aOK?A.at:null, tbAt: bOK?Bx.at:null, mmLRAt: st.map(pairA), mmTBAt: st.map(pairB),
+    lrWorseAt: A.i, tbWorseAt: Bx.i,
+    lrVaries: aOK&&spread(A)>=0.05, tbVaries: bOK&&spread(Bx)>=0.05,
     pairing: eReader?'top+right / left+bottom':'left+right / top+bottom',
   };
+}
+// How far the print is turned against the cut, in degrees (clockwise +): per
+// side, the inner guide's turn less the outer's, averaged over the sides where
+// they differ. null when every side's two guides are parallel.
+function printTurnDeg(c,g=c.g){
+  const d=['l','r','t','b'].map(s=>tiltDeg('i'+s,tiltOf(g,'i'+s))-tiltDeg('o'+s,tiltOf(g,'o'+s)))
+    .filter(v=>Math.abs(v)>=0.02);
+  return d.length?d.reduce((a,b)=>a+b,0)/d.length:null;
 }
 
 // What centering alone still allows, from whichever axes have both guides
@@ -2142,6 +2386,40 @@ function marginTo10(mmPair){
   const [a,b]=mmPair, s=a+b;
   return s>0 ? 0.55*s-Math.max(a,b) : null;
 }
+// A 10 or a 9 this close to the 10 line is a coin flip: photo lines land
+// within ~0.05-0.1 mm of where you'd put them (measured 2026-12-02 on seven
+// confirmed photos), and a grader's own measuring wobbles too. Max room at a
+// perfect 50/50 is only ~0.25 mm, so the band has to be this narrow.
+const CLOSE_CALL_MM = 0.10;
+function isCloseCall(grade, m){
+  return m!=null && grade!=null && (+grade===10 || +grade===9) && Math.abs(m)<CLOSE_CALL_MM;
+}
+// A risky 10: a 9 or 10 that measuring wobble could flip either way -- inside
+// the line by less than the close-call band, or past it by about a point at
+// most. With two-point guides, once the worse end is past, the side's average
+// decides instead -- each end is read on its
+// own and lands up to ~0.15 mm off on an in-hand photo (Pikachu ex SAR,
+// 2026-12-03: one end read 57.6/42.4, the photo's own edges 54.3-54.8, while
+// the average was 55.3). A clean flatbed scan measures much tighter: the Mega
+// Rayquaza 138/103 scan fits its edges at 6-13 um and reads 52/48 with
+// 0.12-0.15 mm to spare (it still came back PSA 9, on something other than
+// centering -- results/graded-validation.md).
+// Past the line, "risky 10" only holds for about one point: at full-art
+// border widths (~5 mm a pair) one point is ~0.05 mm. Two points past (57/43)
+// is a 9 that could surprise, not a 10 that might slip -- a Rayquaza copy read
+// 58/42 at one end and 56.8 on average and was shown as Risky 10 (2026-12-04).
+const RISKY_PAST_MM = 0.05;
+// 'risky' = Risky 10, 'close9' = a 9 near enough the line to say so, null = neither.
+// Two-point guides judge on the side's average once the worse end is past:
+// each end is read on its own and lands up to ~0.15 mm off on a phone photo.
+function tenCall(grade, mWorst, mMean=mWorst){
+  if(grade==null || !(+grade===10 || +grade===9) || mWorst==null) return null;
+  if(mWorst>=CLOSE_CALL_MM) return null;                     // a clear 10
+  const m=Math.max(mWorst, mMean??mWorst);
+  if(m>-RISKY_PAST_MM) return 'risky';
+  if(m>-CLOSE_CALL_MM) return 'close9';
+  return null;
+}
 function marginText(m){
   if(m==null) return '';
   if(Math.abs(m)<0.005) return 'Within 0.01 mm of the 10 line';
@@ -2150,8 +2428,10 @@ function marginText(m){
 
 function readout(){
   const c=cards[cur], g=c.g, pm=c.pxPerMm;
-  const {eReader,lr,tb,capLR,capTB,mmLR,mmTB}=axisPair(c);
+  const AP=axisPair(c), {eReader,lr,tb,capLR,capTB,mmLR,mmTB}=AP;
   $('eReaderToggle').checked=eReader;
+  $('guideMode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.m==='two')===twoPointOn())));
+  $('guideModeHint').hidden=!twoPointOn();
   $('capLR').textContent=eReader?'T / R':'L / R'; $('capTB').textContent=eReader?'L / B':'T / B';
   $('vLR').textContent = lr?`${lr[0].toFixed(1)} / ${lr[1].toFixed(1)}`:'—';
   $('vTB').textContent = tb?`${tb[0].toFixed(1)} / ${tb[1].toFixed(1)}`:'—';
@@ -2159,6 +2439,20 @@ function readout(){
                              :(eReader?'place the top and right guides':'place both side guides');
   $('mmTB').textContent = tb?`${mmTB[0].toFixed(2)} · ${mmTB[1].toFixed(2)} mm`
                              :(eReader?'place the left and bottom guides':'place both end guides');
+  // two-point: an axis whose two stations disagree shows both, worse first in
+  // the big number; the turn of the print gets its own line
+  const atHtml=(at,names)=>at.map((r,i)=>`${names[i]} ${r[0].toFixed(1)}/${r[1].toFixed(1)}`).join('<br>');
+  if(AP.lrVaries) $('mmLR').innerHTML=atHtml(AP.lrAt,['top','bottom']);
+  if(AP.tbVaries) $('mmTB').innerHTML=atHtml(AP.tbAt,['left','right']);
+  const turn=printTurnDeg(c), vt=$('vTilt'), mmAt=(at,a,b)=>
+    `${a} ${at[0][0].toFixed(2)}→${at[1][0].toFixed(2)}&nbsp;mm · ${b} ${at[0][1].toFixed(2)}→${at[1][1].toFixed(2)}&nbsp;mm`;
+  const tparts=[];
+  if(AP.lrVaries) tparts.push(mmAt(AP.mmLRAt,eReader?'T':'L',eReader?'B':'R'));
+  if(AP.tbVaries) tparts.push(mmAt(AP.mmTBAt,eReader?'L':'T',eReader?'R':'B'));
+  vt.hidden=!(turn!=null&&Math.abs(turn)>=0.05)&&!tparts.length;
+  vt.innerHTML=[turn!=null&&Math.abs(turn)>=0.05
+    ?`<span class="turn" title="The print is turned this far against the cut edge">Art turned ${Math.abs(turn).toFixed(2)}° ${turn>0?'↻':'↺'}</span>`:'']
+    .concat(tparts).filter(Boolean).join('<br>');
 
   const {grade,note}=centeringCeiling({lr,tb,capLR,capTB});
   const lrWorse = lr && (!tb || Math.max(...lr)>=Math.max(...tb));
@@ -2171,8 +2465,25 @@ function readout(){
   gr.className='vPill'+(grade==null?'':grade>=10?' is10':' miss');
   gr.setAttribute('aria-label',grade==null?'No grade yet':`Centering allows ${grade?'PSA '+grade:'below PSA 7'}`);
   const m = (grade!=null && worse) ? marginTo10(worse.mm) : null;
-  $('vMargin').textContent=marginText(m);
-  $('vMargin').className='vMargin'+(grade!=null&&grade<10?' miss':'');
+  // the side's average, for two-point guides whose ends read differently
+  const meanPair = !worse ? null : worse.id==='vLR' ? (eReader?[AP.T,AP.R]:[AP.L,AP.R]) : (eReader?[AP.L,AP.B]:[AP.T,AP.B]);
+  const varies = worse && (worse.id==='vLR'?AP.lrVaries:AP.tbVaries);
+  const mMean = varies ? marginTo10(meanPair) : m;
+  const call = tenCall(grade, m, mMean), close = !!call;
+  if(call==='risky'){
+    gr.textContent='Risky 10'; gr.className='vPill close';
+    gr.setAttribute('aria-label',`Risky 10: centering is close enough to the 10 line that measuring could tip it to PSA ${grade===10?9:10}`);
+  } else if(call==='close9'){
+    gr.textContent='PSA 9'; gr.className='vPill close';
+    gr.setAttribute('aria-label','Centering allows PSA 9; it is past the 10 line, but not by much');
+  }
+  // one end past the line but the average not: say both, so the reason shows
+  const endName = !varies ? '' : worse.id==='vLR' ? (eReader?['left','right']:['top','bottom'])[AP.lrWorseAt]
+    : (eReader?['top','bottom']:['left','right'])[AP.tbWorseAt];
+  $('vMargin').textContent = close && varies && m<0 && mMean-m>=0.01
+    ? `${endName[0].toUpperCase()+endName.slice(1)} end ${Math.abs(m).toFixed(2)} mm past · average ${Math.abs(mMean).toFixed(2)} mm ${mMean>0?'inside':'past'}`
+    : (call==='close9'?'Close call · ':'')+marginText(m);
+  $('vMargin').className='vMargin'+(close?' close':grade!=null&&grade<10?' miss':'');
   $('vGradeNote').textContent = grade==null ? note : '';
   // No printed frame: the inner guides came from a line fit, so a hard grade
   // oversells a guess. Stay neutral until a guide is moved or the card is
@@ -2244,12 +2555,16 @@ $('gradersMini').onclick=()=>openGraders();
 
 function rows(){
   return cards.map((c,i)=>{
-    const {eReader,lr,tb,capLR,capTB,pairing,L,R,T,B}=axisPair(c);
+    const AP=axisPair(c), {eReader,lr,tb,capLR,capTB,pairing,L,R,T,B}=AP;
     const {worst,grade}=centeringCeiling({lr,tb,capLR,capTB});
     const ceiling=grade==null?'':grade||'<7';
+    const at=a=>a.map(r=>`${r[0].toFixed(1)}/${r[1].toFixed(1)}`).join(' → '), turn=printTurnDeg(c);
     return {card:i+1, label:`Card ${i+1}`, eReader, pairing,
       lr:lr?`${lr[0].toFixed(1)}/${lr[1].toFixed(1)}`:'',
       tb:tb?`${tb[0].toFixed(1)}/${tb[1].toFixed(1)}`:'',
+      // two-point: both stations when they differ (top → bottom, left → right)
+      lrAt:AP.lrVaries?at(AP.lrAt):'', tbAt:AP.tbVaries?at(AP.tbAt):'',
+      artTurnDeg:turn!=null?+turn.toFixed(2):'',
       leftMm:+L.toFixed(3), rightMm:+R.toFixed(3), topMm:+T.toFixed(3), bottomMm:+B.toFixed(3),
       worst:worst>=0?+worst.toFixed(1):'', ceiling, confirmed:c.confirmed, flags:c.flags.join('; ')};
   });
@@ -2308,7 +2623,7 @@ async function saveCalibration(row){
 }
 
 async function doExport(format){
-  setBusy('Exporting…');
+  setBusy('Packing up your file…');
   try{ setStatus(await bench.exportSheet(sheetPath,format,rows()),false); }
   catch(e){ setStatus(`Export failed — ${e.message}`,false); }
 }
@@ -2440,18 +2755,16 @@ function buildReportSvg(c,art){
   const angle=c.guideAngleDeg||0, pivotLocal=guidePivot(c);
   const xform=angle?`rotate(${angle} ${tx(pivotLocal.cx)} ${ty(pivotLocal.cy)})`:'';
   const bandsG=el('g',{transform:xform});
-  [[g.ol,g.il],[g.ir,g.or]].forEach(([a,z])=>bandsG.appendChild(el('rect',
-    {x:tx(a),y:ty(g.ot),width:Math.max(0,(z-a)*scale),height:Math.max(0,(g.ob-g.ot)*scale),fill:T.lr,'fill-opacity':0.34})));
-  [[g.ot,g.it],[g.ib,g.ob]].forEach(([a,z])=>bandsG.appendChild(el('rect',
-    {x:tx(g.il),y:ty(a),width:Math.max(0,(g.ir-g.il)*scale),height:Math.max(0,(z-a)*scale),fill:T.tb,'fill-opacity':0.30})));
+  guideBands(c,(x,y)=>[tx(x),ty(y)]).forEach((pts,i)=>bandsG.appendChild(el('polygon',
+    {points:pts,fill:i<2?T.lr:T.tb,'fill-opacity':i<2?0.34:0.30})));
   cardG.appendChild(bandsG);
   const linesG=el('g',{transform:xform});
   cardG.appendChild(linesG);
   const lw=Math.max(1.4,pm*scale*0.05);
   [['ol',false],['il',true],['ir',true],['or',false]].forEach(([k,inner])=>
-    reportGuide(linesG,tx(g[k]),ty(0),tx(g[k]),ty(ch),T,!inner,lw));
+    reportGuide(linesG,tx(gAt(c,k,0)),ty(0),tx(gAt(c,k,ch)),ty(ch),T,!inner,lw));
   [['ot',false],['it',true],['ib',true],['ob',false]].forEach(([k,inner])=>
-    reportGuide(linesG,tx(0),ty(g[k]),tx(cw),ty(g[k]),T,!inner,lw));
+    reportGuide(linesG,tx(0),ty(gAt(c,k,0)),tx(cw),ty(gAt(c,k,cw)),T,!inner,lw));
 
   // -- the panel: verdict first, then each axis, graders, flags --
   const panel=el('rect',{x:panelX,y:imgY,width:panelW,rx:18,ry:18,fill:T.surface,stroke:T.edge,'stroke-width':1.5});
@@ -2548,7 +2861,7 @@ function buildReportSvg(c,art){
 
 async function exportReport(){
   const c=cards[cur];
-  setBusy('Building report card…');
+  setBusy('Making your report card…');
   try{
     const optional=u=>imgToDataUrl(u).catch(()=>null);
     const [card,icon,mascot,fontCss]=await Promise.all([imgToDataUrl(imgUrl),
@@ -2642,7 +2955,7 @@ $('showFlaws').onchange=()=>{ savePref('showFlaws',$('showFlaws').checked); if(c
 $('nudgeCtl').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||b.disabled||!lastGuide) return;
   const d=+b.dataset.d, step=(Math.abs(d)===10?10:1)*cards[cur].pxPerMm*0.02*Math.sign(d);
-  set(lastGuide, cards[cur].g[lastGuide]+step); paint();
+  nudgeGuide(lastGuide, step, loupeAlong(cards[cur],lastGuide)); paint();
 });
 $('straightenCtl').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
@@ -2691,7 +3004,7 @@ $('undoChanges').onclick=async()=>{
   const idx=cur, c=cards[idx], s=c.snapshot; if(!s) return;
   let d=c;
   if(s.quarterTurns!=null && s.quarterTurns!==c.quarterTurns){
-    setBusy('Turning the card back…', sheetPath);
+    setBusy('Spinning it back…', sheetPath);
     try{
       const fresh=await bench.rotate(sheetPath,idx,{to:s.quarterTurns});
       const g0=guidesFor(fresh);
@@ -2738,7 +3051,7 @@ $('csv').onclick=()=>doExport('csv');
 $('json').onclick=()=>doExport('json');
 $('report').onclick=()=>exportReport();
 $('rot').onclick=async()=>{
-  setBusy('Turning the card…', sheetPath);
+  setBusy('Giving the card a spin…', sheetPath);
   const wasEReader=cards[cur].eReader;  // a property of this physical card, not its orientation
   let fresh;
   try{ fresh=await bench.rotate(sheetPath,cur,{turns:1}); }
@@ -2755,6 +3068,20 @@ $('rot').onclick=async()=>{
   setStatus('',false);
   rail(); show(cur);
 };
+// Straight / Two-point. Two-point gives every line a handle at each station.
+// Back to Straight lays this card's lines flat again (each keeps where it
+// crosses the middle), with an undo, since that changes the reading.
+function setTwoPoint(on){
+  savePref('twoPoint',!!on);
+  const c=cards[cur];
+  if(!on&&c&&anyTilt(c.g)){
+    const before=c.g.tilt, idx=cur;
+    c.g.tilt={}; changed(c);
+    toast('Lines straightened on this card.','Undo',()=>{ const d=cards[idx]; d.g.tilt=before; changed(d); if(idx===cur) paint(); });
+  }
+  if(c) paint();
+}
+$('guideMode').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setTwoPoint(b.dataset.m==='two'); });
 $('eReaderToggle').onchange=()=>{
   cards[cur].eReader=$('eReaderToggle').checked;
   changed(cards[cur]);
@@ -2785,10 +3112,12 @@ function phone(){
     :$('vTB').classList.contains('worse')?$('capTB').textContent.replace(/ /g,''):'';
   $('phGrade').textContent=$('vGrade').textContent; $('phGrade').className=$('vGrade').className;
   $('phMargin').textContent=$('vMargin').textContent||$('vGradeNote').textContent;
-  $('phMargin').className=$('vMargin').classList.contains('miss')?'miss':'';
+  $('phMargin').className=$('vMargin').classList.contains('close')?'close'
+    :$('vMargin').classList.contains('miss')?'miss':'';
   $('phCapLR').textContent=$('capLR').textContent; $('phCapTB').textContent=$('capTB').textContent;
   $('phLR').textContent=$('vLR').textContent; $('phTB').textContent=$('vTB').textContent;
-  $('phMmLR').textContent=$('mmLR').textContent; $('phMmTB').textContent=$('mmTB').textContent;
+  $('phMmLR').innerHTML=$('mmLR').innerHTML; $('phMmTB').innerHTML=$('mmTB').innerHTML;
+  $('phTilt').hidden=$('vTilt').hidden; $('phTilt').innerHTML=$('vTilt').innerHTML;
   $('phOthers').hidden=$('gradersMini').hidden; $('phOthers').innerHTML=$('gradersMini').innerHTML;
   // strip: every card, its status as a shape (accessible name in words)
   const strip=$('phStrip'); strip.innerHTML='';
@@ -2828,10 +3157,12 @@ function phone(){
     // the picker shows the active guide; with none, the last kind picked is lit
     $('phPick').querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',String(!!lastGuide&&lastGuide[1]===b.dataset.side)));
     $('phPick').querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',String((lastGuide?lastGuide[0]:phKind)===b.dataset.kind)));
-    chip.classList.remove('mode'); chip.textContent=lastGuide?$('loupeCap').textContent:'Pick a side below, or tap a guide';
+    chip.classList.remove('mode'); chip.textContent=lastGuide?$('loupeCap').textContent:'Press an O or I handle to pick a guide';
   }
+  phSpotUi();
   // More sheet state
   $('mEReader').setAttribute('aria-checked',String(!!c.eReader));
+  $('mTwoPoint').setAttribute('aria-checked',String(twoPointOn()));
   $('mFlaws').setAttribute('aria-checked',String($('showFlaws').checked));
   $('mLeft').setAttribute('aria-checked',String(!!prefs.dockLeft));
   $('mUndo').hidden=$('undoChanges').hidden; $('mWithdraw').hidden=$('withdraw').hidden;
@@ -2852,7 +3183,7 @@ function phStep(dir){
     changed(c); paint(); return;
   }
   if(!lastGuide) return;
-  set(lastGuide, c.g[lastGuide]+dir*(phCoarse?10:1)*c.pxPerMm*0.02); paint();
+  nudgeGuide(lastGuide, dir*(phCoarse?10:1)*c.pxPerMm*0.02, loupeAlong(c,lastGuide)); paint();
 }
 // Press and hold to keep stepping: one step on touch, then after a pause it
 // repeats, speeding up the longer it's held. Pointer events (not click) so a
@@ -2882,8 +3213,187 @@ $('phPick').addEventListener('click',e=>{
   if(b.dataset.kind){ phKind=b.dataset.kind; if(lastGuide) lastGuide=phKind+lastGuide[1]; }
   else if(b.dataset.side) lastGuide=(lastGuide?lastGuide[0]:phKind)+b.dataset.side;
   if(lastGuide) phKind=lastGuide[0];
-  paint();
+  phSpotIx=-1; paint();
 });
+// -- phone: O/I handles and a loupe beside the line (user decision 2026-12-02) --
+// On a phone a side's Outer and Inner guides sit 10-13px apart, closer than a
+// fingertip can tell between, so a tap on a line used to land on whichever was
+// drawn last. Now on the phone only a handle picks a guide: each guide has one
+// (O = outer line on the cut edge, I = inner line where the print starts; named Outer/Inner, user decision 2026-12-02), and a side's two handles sit far apart along
+// it, so there is a dedicated place to press for each. Dragging a handle across
+// moves its guide; dragging it along the side moves where the loupe looks. The
+// loupe floats beside the picked handle, toward the card's middle and above
+// the thumb, with a leader to the exact spot, and the arrows nudge the guide
+// while the loupe stays put. Taps anywhere else do nothing. Desktop unchanged.
+var phTouchAt=0, phSpotIx=-1, phPix=null;
+// where along its side each handle sits, 0..1 of the card. Outer and Inner of a
+// side are far apart, and no two sides put a handle near the same corner.
+const PH_ALONG0={ol:.30,il:.62,ir:.38,or:.70,ot:.30,it:.62,ib:.38,ob:.70};
+var phAlongF={...PH_ALONG0};
+// Two-point on the phone: two handles per guide, one near each end, so each
+// end can be lined up on its own. Outer sits near the corners and Inner
+// nearer the middle, so a side's four handles never stack. A handle slides
+// only within its own half of the side.
+const PH_TP0={o:[.15,.85],i:[.35,.65]};
+var phTpF={}, phEnd=0;
+const phTwo=()=>twoPointOn()&&phoneMode();
+const phFracs=k=>phTpF[k]||PH_TP0[k[0]];
+function phoneMode(){ return matchMedia('(max-width:640px)').matches; }
+function phHandlesReset(){ phAlongF={...PH_ALONG0}; phTpF={}; phEnd=0; phSpotIx=-1; }
+// the side's span a handle slides along, in guide-frame space
+function phSpan(c,k){ const g=c.g; return 'lr'.includes(k[1])?[g.ot,g.ob]:[g.ol,g.or]; }
+// a handle's centre, in guide-frame space (the #lines group rotates it)
+function phHandleAt(c,k,end=phEnd){
+  const [a,b]=phSpan(c,k), s=a+(phTwo()?phFracs(k)[end]:phAlongF[k])*(b-a);
+  return 'lr'.includes(k[1])?{x:gAt(c,k,s),y:s}:{x:s,y:gAt(c,k,s)};
+}
+// guide-frame point -> px inside #canvasWrap
+function phToWrap(c,pt){
+  const a=c.guideAngleDeg||0, {cx,cy}=guidePivot(c), q=a?rotatePoint(pt.x,pt.y,cx,cy,a):pt;
+  const cv=$('cv'), m=cv.getScreenCTM(), pr=$('canvasWrap').getBoundingClientRect();
+  return {x:m.a*q.x+m.e-pr.left, y:m.d*q.y+m.f-pr.top};
+}
+// Place the loupe beside the picked handle (called from loupe()).
+const PH_LOUPE=132;
+function phPlaceLoupe(){
+  const wrap=$('loupeWrap'), lead=$('phLead'), c=cards[cur];
+  lead.textContent='';
+  const on=phoneMode()&&!!lastGuide&&!!c;
+  wrap.classList.toggle('float',on);
+  if(!on){ wrap.style.left=wrap.style.top=''; return; }
+  const k=lastGuide, s=phToWrap(c,phHandleAt(c,k)), pv=guidePivot(c), mid=phToWrap(c,{x:pv.cx,y:pv.cy});
+  const box=$('canvasWrap'), W=box.clientWidth, H=box.clientHeight, R=PH_LOUPE/2;
+  let x,y;
+  if('lr'.includes(k[1])){ x=s.x+Math.sign(mid.x-s.x)*(R+40); y=s.y-70; }   // inward, and above the thumb
+  else { x=s.x+(s.x<W/2?1:-1)*(R+30); y=s.y+Math.sign(mid.y-s.y)*(R+40); }
+  x=Math.max(R+4,Math.min(W-R-4,x)); y=Math.max(R+4,Math.min(H-R-4,y));
+  wrap.style.left=(x-R)+'px'; wrap.style.top=(y-R)+'px';
+  const dx=s.x-x, dy=s.y-y, d=Math.hypot(dx,dy)||1;
+  if(d>R+20){   // outlined like the guides, so it reads over any artwork
+    const ln={x1:x+dx/d*(R+6),y1:y+dy/d*(R+6),x2:s.x-dx/d*20,y2:s.y-dy/d*20};
+    lead.appendChild(el('line',{...ln,stroke:'var(--guide-outline)','stroke-width':4,'stroke-linecap':'round'}));
+    lead.appendChild(el('line',{...ln,stroke:'var(--guide-active)','stroke-width':2,'stroke-linecap':'round'}));
+  }
+}
+// The card's pixels, read once per image, for finding the clearest spots.
+function phPixels(){
+  const url=imgUrl, idx=cur;
+  if(phPix&&phPix.url===url) return phPix.ready?phPix:null;
+  const me=phPix={url,ready:false,cache:{}}, im=new Image();
+  im.onload=()=>{
+    if(phPix!==me) return;
+    const k=document.createElement('canvas'); k.width=im.naturalWidth; k.height=im.naturalHeight;
+    const x=k.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0);
+    me.d=x.getImageData(0,0,k.width,k.height).data; me.W=k.width; me.H=k.height;
+    me.sx=k.width/cards[idx].cropSize[0]; me.sy=k.height/cards[idx].cropSize[1]; me.ready=true;
+    if(cur===idx&&phoneMode()) phone();
+  };
+  im.src=url; return null;
+}
+// Where along a guide the colour change under it is sharpest -- the spots
+// worth lining it up at, best first. At every 0.5 mm along the side it finds
+// the biggest colour step within 0.8 mm of the guide (so it still finds the
+// edge when the guide is a little off), averaged over 0.6 mm of the side so
+// one speck can't win, then keeps the best four at least 12 mm apart and
+// 4 mm clear of the corners. A viewing aid only: it never moves a guide.
+function phSpots(k){
+  const P=phPixels(), c=cards[cur]; if(!P) return null;
+  const g=c.g, pm=c.pxPerMm, vert='lr'.includes(k[1]), a=c.guideAngleDeg||0;
+  const key=`${k}:${Math.round(g[k])}:${a.toFixed(2)}:${tiltOf(g,k).toFixed(5)}`;
+  if(P.cache[key]) return P.cache[key];
+  const {cx,cy}=guidePivot(c);
+  const px=(x,y)=>{ const q=a?rotatePoint(x,y,cx,cy,a):{x,y};
+    const ix=Math.round(q.x*P.sx), iy=Math.round(q.y*P.sy);
+    if(ix<0||iy<0||ix>=P.W||iy>=P.H) return null;
+    const o=(iy*P.W+ix)*4; return [P.d[o],P.d[o+1],P.d[o+2]]; };
+  const at=(along,across)=>vert?px(across,along):px(along,across);
+  // clear of the corners: the card's own for a cut edge, the frame's (it is
+  // rounded too, and its curve reads as a strong but wrong step) for a frame
+  const inner=k[0]==='i';
+  const lo=(vert?(inner?g.it:g.ot):(inner?g.il:g.ol))+4*pm, hi=(vert?(inner?g.ib:g.ob):(inner?g.ir:g.or))-4*pm;
+  const span=0.8*pm, half=Math.max(1,0.15*pm), step=Math.max(1,0.05*pm);
+  const rows=[];
+  for(let s=lo;s<=hi;s+=0.5*pm){
+    let best=0;
+    for(let t=-span;t<=span;t+=step){
+      let sum=0,n=0;
+      for(const ds of [-0.3*pm,0,0.3*pm]){
+        const q=gAt(c,k,s+ds), A=at(s+ds,q+t-half), B=at(s+ds,q+t+half);
+        if(A&&B){ sum+=Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]); n++; }
+      }
+      if(n) best=Math.max(best,sum/n);
+    }
+    rows.push({at:s,score:best});
+  }
+  const out=[];
+  rows.slice().sort((p,q)=>q.score-p.score)
+    .forEach(r=>{ if(out.length<4&&out.every(o=>Math.abs(o.at-r.at)>=12*pm)) out.push(r); });
+  return P.cache[key]=out;
+}
+// the Clearest spot button: shown on the phone once a guide is picked
+// the spots a handle may jump to: anywhere on the side, or in two-point mode
+// only in the picked handle's own half
+function phSpotsHere(k){
+  const all=phSpots(k), c=cards[cur]; if(!all||!phTwo()) return all;
+  const [a,b]=phSpan(c,k);
+  return all.filter(o=>{ const f=(o.at-a)/(b-a); return phEnd?f>=.56&&f<=.94:f>=.06&&f<=.44; });
+}
+function phSpotUi(){
+  const btn=$('phSpot'), spots=phoneMode()&&lastGuide&&cards[cur]&&!phStraighten?phSpotsHere(lastGuide):null;
+  btn.hidden=!(spots&&spots.length);
+  $('phSpotN').textContent=spots&&phSpotIx>=0?`${phSpotIx+1}/${spots.length}`:'';
+}
+$('phSpot').onclick=()=>{
+  const c=cards[cur], k=lastGuide, spots=k&&phSpotsHere(k); if(!spots||!spots.length) return;
+  phSpotIx=(phSpotIx+1)%spots.length;
+  const [a,b]=phSpan(c,k), f=(spots[phSpotIx].at-a)/(b-a);
+  if(phTwo()){ const fr=[...phFracs(k)]; fr[phEnd]=f; phTpF[k]=fr; } else phAlongF[k]=f;
+  paint();
+};
+// touch on the phone's card: press a handle to pick its guide; drag it across
+// to move the guide, along to move where the loupe looks
+(function(){
+  const cv=$('cv'); let st=null;
+  const isVert=k=>'lr'.includes(k[1]);
+  cv.addEventListener('pointerdown',e=>{
+    if(!phoneMode()||!cards[cur]||e.button>0) return;
+    phTouchAt=performance.now(); e.preventDefault();
+    const c=cards[cur], p=toLocalGuideFrame(e), sc=cv.getScreenCTM().a;
+    let best=null;
+    Object.keys(phAlongF).forEach(k=>(phTwo()?[0,1]:[0]).forEach(end=>{
+      const h=phHandleAt(c,k,end), d=Math.hypot(h.x-p.x,h.y-p.y)*sc;       // screen px
+      if(d<=26&&(!best||d<best.d)) best={k,end,d};
+    }));
+    if(!best) return;                                                     // off a handle: nothing
+    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    const k=best.k, h=phHandleAt(c,k,best.end);
+    st={x:e.clientX,y:e.clientY,k,end:best.end,drag:false,off:{x:h.x-p.x,y:h.y-p.y}};
+    if(k!==lastGuide||(phTwo()&&best.end!==phEnd)){ lastGuide=k; phKind=k[0]; phEnd=best.end; phSpotIx=-1; paint(); }
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!st) return;
+    // a press only becomes a drag once it has really moved, so picking a
+    // handle never nudges its guide (and never un-confirms a card)
+    if(!st.drag){ if(Math.hypot(e.clientX-st.x,e.clientY-st.y)<4) return; st.drag=true; }
+    const c=cards[cur], k=st.k, p=toLocalGuideFrame(e), x=p.x+st.off.x, y=p.y+st.off.y;
+    const [a,b]=phSpan(c,k);
+    if(phTwo()){
+      // across: turn the line about this guide's other handle; along: slide
+      // this handle, but only within its own half of the side
+      const f=[...phFracs(k)], e=st.end, lo=e?.56:.06, hi=e?.94:.44;
+      f[e]=Math.max(lo,Math.min(hi,((isVert(k)?y:x)-a)/(b-a)));
+      tiltAbout(k,isVert(k)?x:y,a+f[e]*(b-a),a+f[1-e]*(b-a));
+      phTpF[k]=f; phEnd=e;
+    } else {
+      const along=Math.max(a+.06*(b-a),Math.min(a+.94*(b-a),isVert(k)?y:x));
+      moveAt(k,isVert(k)?x:y,along);
+      phAlongF[k]=(along-a)/(b-a);
+    }
+    lastGuide=k; phSpotIx=-1; paint();
+  });
+  const end=()=>{ st=null; };
+  cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
+})();
 // More sheet: focus stays inside while open; Close, the scrim or Esc shut it
 let moreReturn=null;
 function openMore(){ moreReturn=document.activeElement; phone(); $('moreSheet').hidden=false; $('moreClose').focus(); }
@@ -2901,11 +3411,12 @@ $('moreSheet').addEventListener('keydown',e=>{
 });
 $('moreSheet').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return;
-  const act=b.dataset.act, stay={ereader:1,flaws:1,left:1}[act];
+  const act=b.dataset.act, stay={ereader:1,flaws:1,left:1,twopoint:1}[act];
   if(!stay) closeMore();
   if(act==='rot') $('rot').click();
   else if(act==='straighten'){ phStraighten=true; phone(); }
   else if(act==='ereader') $('eReaderToggle').click();
+  else if(act==='twopoint') setTwoPoint(!twoPointOn());
   else if(act==='graders') openGraders();
   else if(act==='undo') $('undoChanges').click();
   else if(act==='withdraw') $('withdraw').click();
@@ -2922,6 +3433,11 @@ $('moreSheet').addEventListener('click',e=>{
 
 // handles are sized in screen pixels, so a resize has to redraw them
 window.addEventListener('resize',()=>{ if(!$('vBench').hidden&&cards[cur]&&!$('canvasWrap').hidden) paint(); });
+// the phone's readout opening or closing changes the card's box with no window
+// resize; without this the loupe stayed where the old layout put it
+if(window.ResizeObserver){ let raf=0;
+  new ResizeObserver(()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{
+    if(phoneMode()&&!$('vBench').hidden&&cards[cur]&&!$('canvasWrap').hidden) paint(); }); }).observe($('canvasWrap')); }
 // -- the installable app (PLAN-public.md phase 3) -------------------------------
 // The service worker keeps the app's own files so it opens without waiting on the
 // network, and shows an offline page when there's none; it never keeps API answers.

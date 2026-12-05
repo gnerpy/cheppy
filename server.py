@@ -361,15 +361,27 @@ def _analyse(path: str, refresh: bool = False) -> dict:
             return {"sheet": {"path": key, "name": os.path.basename(key), "dpi": None},
                     "cards": [card]}
 
+        # Uploads only get a second try: the scans folder always held scans,
+        # and an empty sheet there should stay an empty sheet, as before.
+        retry = _in_uploads(key)
+
+        def as_scan() -> dict:
+            result = detect.analyse_sheet(key, progress=report)
+            if retry:
+                # A "card" with no cut edge traced on any side is the scan
+                # reader taking the whole picture for one card -- a phone photo
+                # whose card the photo path couldn't find lands here as the
+                # fallback, and shows up as the whole photo, often upside down
+                # (the Mega Rayquaza in a Card Saver, 4 Dec 2026). Drop it, as
+                # jobs.py does for visitors, so the photo path's error shows.
+                result["cards"] = [c for c in result["cards"]
+                                   if any(v is not None for v in (c.get("cut") or {}).values())]
+            return result
+
         start = time.perf_counter()
         try:
             looks_photo = _is_photo(key)
-            first, second = ((as_photo, lambda: detect.analyse_sheet(key, progress=report))
-                             if looks_photo else
-                             (lambda: detect.analyse_sheet(key, progress=report), as_photo))
-            # Uploads only get a second try: the scans folder always held scans,
-            # and an empty sheet there should stay an empty sheet, as before.
-            retry = _in_uploads(key)
+            first, second = (as_photo, as_scan) if looks_photo else (as_scan, as_photo)
             try:
                 result = first()
                 if retry and not result["cards"]:
@@ -827,6 +839,33 @@ def library_export():
     return jsonify({"written": out, "rows": len(rows)})
 
 
+CAPTURES = os.path.join(RESULTS, "captures")  # how the in-app camera took each upload
+CAPTURE_MAX_BYTES = 16 * 1024                  # a capture record is a few hundred bytes
+
+
+def _capture_field() -> dict | None:
+    """The in-app camera's record of how a photo was taken (static/camera.js
+    `info`), sent alongside it as JSON, or None if absent or not a JSON object.
+    It only ever describes the photo; nothing reads it but a person debugging."""
+    raw = request.form.get("capture") or ""
+    if not raw or len(raw) > CAPTURE_MAX_BYTES:
+        return None
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _keep_capture(saved_name: str, capture: dict) -> None:
+    os.makedirs(CAPTURES, exist_ok=True)
+    path = os.path.join(CAPTURES, _state_stem("uploads", saved_name) + ".json")
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(capture, fh, indent=1)
+    os.replace(tmp, path)
+
+
 @app.post("/api/upload")
 def upload():
     """Save picked or dropped photos into the uploads folder, from this machine only.
@@ -836,6 +875,7 @@ def upload():
     """
     os.makedirs(UPLOADS, exist_ok=True)
     saved, skipped, already = [], [], []
+    captures = _capture_field() or {}   # {sent file name: capture record}
     for file in request.files.getlist("files"):
         name = secure_filename(file.filename or "")
         if not name or not name.lower().endswith(SUFFIXES):
@@ -862,6 +902,12 @@ def upload():
             n += 1
         os.replace(tmp, dest)
         saved.append(os.path.basename(dest))
+        capture = captures.get(file.filename or "")
+        if isinstance(capture, dict):
+            try:
+                _keep_capture(os.path.basename(dest), capture)
+            except OSError:
+                pass  # a lost debugging note never fails an upload
     if not saved and not already:
         return jsonify({"error": "none of those looked like image files", "skipped": skipped}), 400
     return jsonify({"saved": saved, "skipped": skipped, "already": already})
@@ -1121,6 +1167,9 @@ def create_job():
         return _job_error(f"That picture is {pixels / 1e6:.0f} megapixels; the limit is "
                           f"{VISITOR_MAX_PIXELS / 1e6:.0f}. A phone photo is plenty.", 413)
     manager.update_meta(folder, pixels=pixels, bytes=os.path.getsize(original))
+    capture = _capture_field()
+    if capture is not None:
+        manager.update_meta(folder, capture=capture)  # how the in-app camera took it
     manager.start(job_id, pixels)
     return jsonify({"id": job_id, "expiresInHours": JOB_TTL_HOURS}), 201
 

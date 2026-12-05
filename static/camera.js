@@ -11,7 +11,8 @@
  *   - a steady shutter: pressing it only arms it, since the press itself rocks the
  *     phone. It fires once the phone has stopped moving (and is level, if it can
  *     get there), then watches a short burst of frames and keeps the sharpest
- *   - Auto: hands free, it arms itself once the phone is held level and still
+ *   - Auto (on by default): hands free, it arms itself once the phone is held level and still
+ *   - while tilted, a big arrow and "Tilt forward / backward / left / right" say which way to tip it
  * The photo goes back to the page as a JPEG File, through the same upload as any other.
  *
  *   CheppyCamera.supported()                          can this browser do it at all
@@ -28,7 +29,9 @@
   const FULL_SCALE_DEG = 10;      // the bubble reaches the dial's edge at this tilt
   const BUBBLE_TRAVEL_PX = 11;
   const TIPS_KEY = 'cheppy.cameraTipsSeen';
-  const AUTO_KEY = 'cheppy.cameraAuto';
+  // Auto is on unless someone turned it off (user decision 2026-12-02). A new
+  // key, so an "off" saved back when it started off doesn't carry over.
+  const AUTO_KEY = 'cheppy.cameraAutoOff';
   // the steady shutter
   const STILL_DPS = 6;            // turning slower than this (degrees a second) counts as still
   const STILL_MS = 400;           // ...for this long
@@ -40,6 +43,12 @@
   const PHOTO_WAIT_MS = 2000;      // a full photo that takes longer than this is dropped
   const PHOTO_GAIN = 1.25;         // and it's only worth waiting for if it's this much bigger than the video
   const SCORE_PX = 900;           // sharpness is judged on the card scaled to at most this
+  // Out of focus: the best frame's edge strength over its contrast (sharpness()'s
+  // ratio) below this. On the 22 photos this camera had taken by 2 Dec 2026 the
+  // two blurry ones read 0.005 and 0.021, the softest good one 0.073.
+  const BLUR_RATIO = 0.04;
+  const FOCUS_WAIT_MS = 1500;     // a soft burst keeps watching this long for focus to land
+  const SOFT_TRIES = 2;           // soft photos turned back per camera session; the next one goes through
   const RES = { width: { ideal: 3840 }, height: { ideal: 2160 } };
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -95,6 +104,14 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
   transform:translate(-50%,-50%)}
 .cc-level .cc-dial{border-color:var(--success-9)}
 .cc-level .cc-dial b{background:var(--success-9)}
+/* which way to tilt: big, mid-frame, gone once level */
+.cc-cue{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
+  gap:4px;padding:12px 22px 14px;border-radius:22px;background:rgba(13,8,11,.72);color:#fff;pointer-events:none;text-align:center;
+  white-space:nowrap}
+.cc-cue b{font-size:64px;line-height:1;font-weight:700;color:var(--warning-9)}
+.cc-cue span{font-size:var(--text-xl);font-weight:700}
+.cc-cue small{font-size:var(--text-sm);color:#ccc;font-variant-numeric:tabular-nums}
+.cc-level .cc-cue{display:none}
 .cc-bot{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
   padding:16px 24px calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(transparent,rgba(0,0,0,.65))}
 .cc-root .cc-gal{justify-self:start;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;
@@ -146,7 +163,7 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
   let filt = { b: null, g: null };
   // motion: how fast the phone is turning, smoothed, and since when it has been still
   let mot = { last: null, spd: null, stillAt: 0, level: false, heard: false };
-  let armedAt = 0, armedAuto = false, loopId = 0, auto = false;
+  let armedAt = 0, armedAuto = false, loopId = 0, auto = false, softTries = 0;
   const info = {};
 
   // -- small helpers ----------------------------------------------------------
@@ -288,6 +305,7 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
           <button type="button" class="cc-help" aria-label="Tips">?</button>
         </div>
       </div>
+      <div class="cc-cue" hidden aria-live="polite"><b></b><span></span><small></small></div>
       <div class="cc-lvl" hidden><span class="cc-dial"><b></b></span><span class="cc-lvlTxt">Level</span></div>
       <div class="cc-bot">
         <button type="button" class="cc-gal"><span class="cc-t">${GALLERY_ICON}</span>Gallery</button>
@@ -302,7 +320,7 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
           <div class="cc-tip"><span class="cc-ic">&#9645;</span><span>Lay the card flat<small>on a plain, dark surface</small></span></div>
           <div class="cc-tip"><span class="cc-ic">&#10005;</span><span>Out of curved toploaders<small>a penny sleeve is fine</small></span></div>
           <div class="cc-tip"><span class="cc-ic">&#9728;</span><span>Avoid glare<small>light from the side, not above</small></span></div>
-          <div class="cc-tip"><span class="cc-ic">&#9673;</span><span>Tap the shutter, then hold still<small>it shoots once the phone settles, and keeps the sharpest frame</small></span></div>
+          <div class="cc-tip"><span class="cc-ic">&#9673;</span><span>Hold it flat and still<small>follow the arrow until it’s level; Auto shoots on its own and keeps the sharpest frame</small></span></div>
           <div class="cc-tip"><span class="cc-ic">1&times;</span><span>Use 1&times; or 2&times;, never 0.5&times;<small>the wide lens bends the edges</small></span></div>
           ${window.ImageCapture ? '' : '<p class="cc-note">On this phone the in-app camera takes a smaller photo than the Camera app. For the finest reading, use a flatbed scan or choose from gallery.</p>'}
           <button type="button" class="primary cc-gotIt">Got it</button>
@@ -312,10 +330,10 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
     $('.cc-x').onclick = () => finish('close');
     $('.cc-gal').onclick = () => finish('gallery');
     $('.cc-shutter').onclick = () => (armedAt ? disarm() : arm(false));
-    auto = store(true, null, AUTO_KEY) === '1';
+    auto = store(true, null, AUTO_KEY) !== '1';
     $('.cc-auto').setAttribute('aria-pressed', String(auto));
     $('.cc-auto').onclick = () => {
-      auto = !auto; store(false, auto ? '1' : '0', AUTO_KEY);
+      auto = !auto; store(false, auto ? '0' : '1', AUTO_KEY);
       $('.cc-auto').setAttribute('aria-pressed', String(auto));
       if (!auto && armedAuto) disarm();
       hint();
@@ -325,7 +343,8 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
     $('.cc-scrim').onclick = hideTips;
     if (!store(true)) showTips(); else $('.cc-shutter').focus();
     mot = { last: null, spd: null, stillAt: 0, level: false, heard: false, gyro: false, hist: null };
-    armedAt = 0;
+    armedAt = 0; softTries = 0; noticeUntil = 0;
+    delete info.softTries;
     startLevel();
     startCamera();
     cancelAnimationFrame(loopId); loopId = requestAnimationFrame(loop);
@@ -457,9 +476,34 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
     cam.classList.toggle('cc-level', level);
     cam.classList.toggle('cc-tilted', !level);
     mot.level = level;
-    $('.cc-lvlTxt').textContent = !level ? `Tilt ${Math.round(tilt)}° · hold it flat`
+    const d = tiltWay(b, g);
+    const cue = $('.cc-cue');
+    cue.hidden = level;
+    if (!level) {
+      cue.querySelector('b').textContent = d.arrow;
+      cue.querySelector('span').textContent = d.label;
+      cue.querySelector('small').textContent = `${Math.round(tilt)}° off flat`;
+    }
+    $('.cc-lvlTxt').textContent = !level ? `${d.arrow} ${d.label}`
       : `Level · ${tilt.toFixed(1)}° · ${mot.stillAt ? 'steady' : 'moving'}`;
     hint();
+  }
+
+  // Which way to tip the phone to bring it flat, in plain words (user decision
+  // 2026-12-02: "tilt forward, tilt backward, tilt left, tilt right").
+  // Held over a card in portrait: beta > 0 means the top edge is raised, so it
+  // needs tipping forward (top away from you); gamma > 0 means the right edge is
+  // down, so it needs tipping left. The bigger axis always shows; the other only
+  // when it is a real part of the tilt, so the cue doesn't flicker between words.
+  function tiltWay(b, g) {
+    const big = Math.max(Math.abs(b), Math.abs(g));
+    const need = Math.max(1, big * 0.4);
+    const fb = Math.abs(b) >= need ? (b > 0 ? 'forward' : 'backward') : '';
+    const lr = Math.abs(g) >= need ? (g > 0 ? 'left' : 'right') : '';
+    const ARROWS = { forward: '↑', backward: '↓', left: '←', right: '→',
+      'forward left': '↖', 'forward right': '↗', 'backward left': '↙', 'backward right': '↘' };
+    const key = [fb, lr].filter(Boolean).join(' ');
+    return { arrow: ARROWS[key] || '', label: 'Tilt ' + [fb, lr].filter(Boolean).join(' & ') };
   }
 
   // Without a gyroscope: how fast the phone is turning, from how far its angles
@@ -489,8 +533,16 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
   }
   const stillFor = (now) => (mot.stillAt ? now - mot.stillAt : 0);
 
+  // a message that outlasts the hint's own updates for a while (a soft photo)
+  let noticeText = '', noticeUntil = 0;
+  function notice(text, ms) {
+    noticeText = text; noticeUntil = performance.now() + ms;
+    hint();
+    setTimeout(hint, ms + 20);
+  }
   function hint() {
     const h = $('.cc-hint'); if (!h || capturing) return;   // capture() says its own
+    if (performance.now() < noticeUntil) { h.textContent = noticeText; return; }
     const still = !!mot.stillAt;
     h.textContent = armedAt ? (mot.heard && !mot.level ? 'Hold it flat…' : 'Hold still…')
       : !mot.heard ? 'Card inside the frame'
@@ -566,8 +618,35 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
     const cam = $('.cc-cam'); if (cam) cam.classList.add('cc-taking');
     const h = $('.cc-hint'); if (h) h.textContent = 'Hold still…';
     let blob = null;
-    const best = video.videoWidth ? await sharpestFrame() : null;
+    info.focusWaitMs = 0; info.soft = false;
+    let shot = video.videoWidth ? await sharpestFrame(BURST_MS) : null;
+    // Still and level isn't the same as in focus: a phone keeps refocusing its
+    // video, and if it's hunting through the whole burst, every frame is soft
+    // (the blurry Mega Dragonite, 2 Dec 2026). Give focus a moment to land.
+    if (shot && shot.canvas && shot.ratio < BLUR_RATIO) {
+      if (h) h.textContent = 'Focusing…';
+      const tf = performance.now();
+      shot = await sharpestFrame(FOCUS_WAIT_MS, shot);
+      info.focusWaitMs = Math.round(performance.now() - tf);
+    }
     info.burstMs = Math.round(performance.now() - t0);
+    if (!root) return;
+    if (shot && shot.canvas && shot.ratio < BLUR_RATIO) {
+      info.soft = true;
+      if (softTries < SOFT_TRIES) {
+        // back to the live view to try again, rather than measure a blur. Only a
+        // couple of times: a card with very little detail on it can read soft
+        // however sharp it is, and must not leave anyone stuck here.
+        softTries++;
+        info.softTries = softTries;
+        capturing = false; shutter.disabled = false;
+        if (cam) cam.classList.remove('cc-taking');
+        notice(armedAuto ? 'Blurry · trying again' : 'Blurry · tap to try again', 3000);
+        disarm();
+        return;
+      }
+    }
+    const best = shot && shot.canvas;
     info.capture = null; info.photo = null;
     if (root && await photoIsBigger()) {
       const t1 = performance.now();
@@ -596,7 +675,16 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* no vibration */ }
     await new Promise((res) => setTimeout(res, 180));
     if (!root) return;
-    finish('photo', new File([blob], `cheppy-${stamp()}.jpg`, { type: blob.type || 'image/jpeg' }));
+    const file = new File([blob], `cheppy-${stamp()}.jpg`, { type: blob.type || 'image/jpeg' });
+    // How this photo was taken travels with it, so the bench can keep it next
+    // to the picture: a soft or odd photo can then be explained from what the
+    // camera did, not guessed at from the pixels. Not the camera's deviceId --
+    // a per-site identifier the bench has no use for.
+    const capture = JSON.parse(JSON.stringify(info));
+    delete capture.deviceId;
+    capture.ios = isIOS;
+    file.cheppyCapture = capture;
+    finish('photo', file);
   }
 
   // Is a full photo worth waiting for? Only if the browser offers one clearly
@@ -612,35 +700,39 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
     } catch (e) { return false; }
   }
 
-  // Watch a short burst of frames and keep the sharpest. Each is scored on the
-  // card only (the framed area), scaled down, by how strong its fine edges are:
-  // shake and missed focus both soften them. Only a frame that beats the best so
-  // far is copied out at full size.
-  async function sharpestFrame() {
+  // Watch frames for `ms` and keep the sharpest. Each is scored on the card
+  // only (the framed area), scaled down, by how strong its fine edges are: shake
+  // and missed focus both soften them. Only a frame that beats the best so far
+  // is copied out at full size. `prev` carries on from an earlier watch, so a
+  // longer wait for focus keeps the best frame it already had.
+  async function sharpestFrame(ms, prev) {
     const vw = video.videoWidth, vh = video.videoHeight;
     const r = cardRect(vw, vh);
     const k = Math.min(1, SCORE_PX / Math.max(r.w, r.h));
     const sm = document.createElement('canvas');
     sm.width = Math.max(16, Math.round(r.w * k)); sm.height = Math.max(16, Math.round(r.h * k));
     const sx = sm.getContext('2d', { willReadFrequently: true });
-    let best = null, bestScore = -1, n = 0;
-    const scores = [];
+    const shot = prev || { canvas: null, score: -1, ratio: 0, scores: [], ratios: [] };
+    const most = Math.ceil(BURST_MAX * ms / BURST_MS);
+    let n = 0;
     const t0 = performance.now();
-    while (n < BURST_MAX && (n === 0 || performance.now() - t0 < BURST_MS)) {
+    while (n < most && (n === 0 || performance.now() - t0 < ms)) {
       await nextFrame();
       if (!root || !video || !video.videoWidth) return null;
       sx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, sm.width, sm.height);
       const sc = sharpness(sx.getImageData(0, 0, sm.width, sm.height));
-      scores.push(Math.round(sc));
-      if (sc > bestScore) {
-        bestScore = sc;
-        if (!best) { best = document.createElement('canvas'); best.width = vw; best.height = vh; }
-        best.getContext('2d').drawImage(video, 0, 0, vw, vh);
+      shot.scores.push(Math.round(sc.score));
+      shot.ratios.push(Math.round(sc.ratio * 1000) / 1000);
+      if (sc.score > shot.score) {
+        shot.score = sc.score; shot.ratio = sc.ratio;
+        if (!shot.canvas) { shot.canvas = document.createElement('canvas'); shot.canvas.width = vw; shot.canvas.height = vh; }
+        shot.canvas.getContext('2d').drawImage(video, 0, 0, vw, vh);
       }
       n++;
     }
-    info.burst = { frames: n, scores, best: Math.round(bestScore), size: [vw, vh] };
-    return best;
+    info.burst = { frames: shot.scores.length, scores: shot.scores, ratios: shot.ratios,
+                   best: Math.round(shot.score), bestRatio: Math.round(shot.ratio * 1000) / 1000, size: [vw, vh] };
+    return shot;
   }
 
   // the next new video frame; never waits long, so a stalled camera can't hang the shutter
@@ -653,20 +745,30 @@ html.cc-lock,html.cc-lock body{overflow:hidden}
     });
   }
 
-  // mean squared brightness step to the right and down neighbour
+  // score: mean squared brightness step to the right and down neighbour, which
+  // ranks frames of one burst. ratio: that over the frame's own brightness
+  // variance, so a dull card and a busy one are judged alike -- out of focus is
+  // a low ratio whatever is in the frame.
   function sharpness(img) {
     const d = img.data, w = img.width, h = img.height;
     const g = new Float32Array(w * h);
-    for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
-    let sum = 0;
+    let mean = 0;
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) {
+      g[j] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      mean += g[j];
+    }
+    mean /= g.length;
+    let sum = 0, vsum = 0;
     for (let y = 0; y < h - 1; y++) {
       const o = y * w;
       for (let x = 0; x < w - 1; x++) {
         const v = g[o + x], dx = g[o + x + 1] - v, dy = g[o + x + w] - v;
         sum += dx * dx + dy * dy;
+        vsum += (v - mean) * (v - mean);
       }
     }
-    return sum / ((w - 1) * (h - 1));
+    const n = (w - 1) * (h - 1), score = sum / n, variance = vsum / n;
+    return { score, ratio: variance >= 1 ? score / variance : 1 };
   }
 
   // The on-screen card frame, in the video's own pixels (the video fills the

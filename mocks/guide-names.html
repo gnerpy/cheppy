@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cheppy · naming the two guides</title>
+<style>
+:root{--bg:#2b1d28;--surface:#382232;--raised:#45263e;--text:#f3e6d5;--muted:#bcb5ba;--accent:#c76e94;--accent-text:#f099bc;
+  --edge:#542b4b;--cream:#fffcf9;--warn:#ceb47e;--ok:#84cc86}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Figtree,"Segoe UI",-apple-system,sans-serif;padding:28px 20px 48px}
+h1{margin:0 0 6px;font-size:24px}
+.lede{margin:0 0 24px;color:var(--muted);max-width:62ch;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.opt{background:var(--surface);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;border:2px solid transparent}
+.opt.rec{border-color:var(--accent)}
+.opt h2{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+.tag{font-size:11px;font-weight:700;background:var(--accent);color:#1a0f16;border-radius:99px;padding:2px 8px}
+.opt p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+/* the zoomed card corner */
+.corner{position:relative;height:170px;border-radius:12px;overflow:hidden;background:#141014}
+.card{position:absolute;left:34px;top:30px;right:-20px;bottom:-20px;background:#f2e7c9;border-radius:14px 0 0 0}
+.art{position:absolute;left:96px;top:66px;right:-20px;bottom:-20px;background:linear-gradient(135deg,#5b7fb8,#7d4e91 60%,#c76e94)}
+.line{position:absolute;pointer-events:none}
+.line.o{left:34px;top:0;bottom:0;width:0;border-left:2px solid var(--cream)}
+.line.i{left:96px;top:0;bottom:0;width:0;border-left:2px dashed var(--warn)}
+.h{position:absolute;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;
+  font-size:14px;transform:translateX(-50%);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.h.o{left:35px;bottom:16px;background:var(--cream);color:#1a0f16}
+.h.i{left:97px;top:16px;background:var(--warn);color:#1a0f16}
+.h.on{outline:3px solid var(--accent-text);outline-offset:2px}
+.bracket{position:absolute;top:112px;left:36px;width:58px;height:0;border-top:1.5px solid #5a3a4e}
+.bracket::before,.bracket::after{content:"";position:absolute;top:-5px;height:9px;border-left:1.5px solid #5a3a4e}
+.bracket::before{left:0}.bracket::after{right:0}
+.bl{position:absolute;top:96px;left:44px;font-size:11px;color:#5a3a4e;font-weight:700}
+/* the phone picker as it is today */
+.pick{display:flex;gap:8px;height:44px}
+.seg{display:flex;border:1px solid var(--edge);border-radius:12px;overflow:hidden}
+.seg.sides{flex:4}.seg.kinds{flex:2.6}
+.seg button{flex:1;min-width:0;border:0;background:var(--raised);color:var(--text);font:inherit;font-size:13px;padding:0 4px}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button[aria-pressed=true]{color:var(--accent-text);font-weight:700;background:#552c4c}
+.cap{font-size:12px;color:var(--muted)}
+.cap b{color:var(--text)}
+.now{margin-top:28px;background:var(--surface);border-radius:14px;padding:12px 16px;font-size:14px;color:var(--muted);max-width:640px}
+.now b{color:var(--text)}
+</style></head><body>
+<h1>Naming the two guides on each side</h1>
+<p class="lede">Each side has a solid guide on the card's cut edge and a dashed one where the print starts. Today the buttons say <b>Edge</b> and <b>Frame</b>, and the handles say <b>E</b> and <b>F</b>. Each option below renames the picker buttons, the handle letters and the loupe caption together.</p>
+
+<div class="grid" id="grid"></div>
+
+<div class="now"><b>Today:</b> picker "Edge / Frame", handles "E / F", loupe "Left · cut edge" or "Left · print frame".</div>
+
+<script>
+const OPTS=[
+  {name:'Outer / Inner',rec:true,o:'Outer',i:'Inner',ho:'O',hi:'I',lo:'outer line',li:'inner line',
+   why:'Your own words for it. Says where each line sits with nothing to learn. One catch: the letters O and I are thin, so the handles may want ↤ / ↦ marks too.'},
+  {name:'Card / Art',o:'Card',i:'Art',ho:'C',hi:'A',lo:'card edge',li:'art edge',
+   why:'Says what each line is on: the card itself, or where the art begins. Matches how collectors talk about borders (the gap between the two). Less exact on full-art cards, where the inner line is a foil border, not the art.'},
+  {name:'Cut / Print',o:'Cut',i:'Print',ho:'C',hi:'P',lo:'cut line',li:'print line',
+   why:'Says why the two lines differ: centering is the print landing off-centre on the cut. Exact on every card type, but a little technical for a first-time user.'},
+  {name:'Paper / Print',o:'Paper',i:'Print',ho:'P',hi:'P',lo:'paper edge',li:'print edge',
+   why:'Plain and exact, but both start with P, so the handles would need different marks (P / ▢). Shown for completeness; the weakest of the four.'},
+];
+const g=document.getElementById('grid');
+OPTS.forEach((o,k)=>{
+  const el=document.createElement('section'); el.className='opt'+(o.rec?' rec':'');
+  el.innerHTML=`<h2>${o.name}${o.rec?' <span class="tag">My pick</span>':''}</h2>
+    <div class="corner"><div class="card"></div><div class="art"></div>
+      <div class="line o"></div><div class="line i"></div>
+      <div class="bracket"></div><div class="bl">border</div>
+      <div class="h o">${o.ho}</div><div class="h i on">${o.hi}</div></div>
+    <div class="pick"><div class="seg sides"><button aria-pressed="true">Left</button><button>Top</button><button>Right</button><button>Bottom</button></div>
+      <div class="seg kinds"><button>${o.o}</button><button aria-pressed="true">${o.i}</button></div></div>
+    <div class="cap">Loupe caption: <b>Left · ${o.li}</b></div>
+    <p>${o.why}</p>`;
+  el.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');
+    if(b.parentNode.classList.contains('kinds')){const inner=b===b.parentNode.lastElementChild;el.querySelector('.h.o').classList.toggle('on',!inner);el.querySelector('.h.i').classList.toggle('on',inner);
+      el.querySelector('.cap b').textContent='Left · '+(inner?o.li:o.lo);}});
+  g.appendChild(el);
+});
+</script>
+</body></html>
